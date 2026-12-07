@@ -4,6 +4,34 @@
 
 This is a custom pipeline that uses various NLP type models to parse, classify and rewrite information that would be found in and around the cv of an applicant in the field of IT. The desired output is a standardised cv, used within Axxes IT consultancy. This entire project is developed by Jonas Vandenberghe, Joppe Iemants and William Plancke under the guidance of the Howest AI lecturer team. However it is the intellectual property of Axxes and the entire codebase will be transfered to them when the project is complete.
 
+## Run the pipeline
+
+Transform the existing `components/vlm_core_data_extraction/outputs/Joppe_Iemants_CV.json`
+without running extraction or loading models:
+
+```bash
+pipenv run python main_handler.py
+```
+
+The result is saved to `outputs/cv_data.json`. To run extraction first (requires
+ the VLM dependencies and a supported CUDA GPU), explicitly opt in:
+
+```bash
+pipenv run python main_handler.py --extract components/vlm_core_data_extraction/assets/original_cvs/Joppe_Iemants_CV.pdf outputs/cv_data.json
+```
+
+You can also supply any saved RawCV JSON as the first positional argument and an
+output path as the second. `--interview`, `--adapter`, `--introduction-model` and
+`--introduction-4bit` enable the optional transformation stages. Use `--help` for
+all options. Without `--extract`, a PDF path selects its cached extraction JSON.
+
+The combined output preserves personal information, education, languages,
+certificates, training, links and additional information alongside standardized
+skills/projects and an optional generated introduction. Unknown proficiency stays
+null and review metadata is retained. This is an intermediate CV contract, not a
+conversion to the output component's narrower `CommercialCV` schema; that mapping
+and final rendering remain separate.
+
 ## CV transformation
 
 The transformation component now produces renderer-ready projects and skills JSON
