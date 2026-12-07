@@ -7,7 +7,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 CV_INPUT_DIRECTORY = PROJECT_ROOT / "components" / "vlm_core_data_extraction" / "assets" / "original_cvs"
 # unimplemented!! CV_OUTPUT_DIRECTORY = PROJECT_ROOT / "components" / "cv_output_generation" / ""
 app = FastAPI()
-
+"""
 @app.get("/cvs") # ONLY METADATA
 def get_cvs():
     all_metadata = []
@@ -22,7 +22,7 @@ def get_cv_by_id(cv_id: str):
     with open(CV_OUTPUT_DIRECTORY / cv_id) as file:
 
     return file
-
+"""
 @app.post("/cvs")
 async def upload_cv(file: UploadFile):
     filename = time.asctime() + ".pdf"
