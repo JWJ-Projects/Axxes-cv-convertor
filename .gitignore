@@ -1,2 +1,3 @@
+*__pycache__
 .env
 components/llm_core_data_transformation/decide_proficiency_finetuned_stage1/*
