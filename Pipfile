@@ -21,6 +21,8 @@ accelerate = "*"
 bitsandbytes = "*"
 pillow = "*"
 pymupdf = "*"
+fastapi = "*"
+python-multipart = "*"
 
 [dev-packages]
 
