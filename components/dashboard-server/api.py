@@ -1,20 +1,27 @@
 # from lastcomponent import get_output_data
 from fastapi import FastAPI, File, UploadFile
+from fastapi.responses import FileResponse
 from pathlib import Path
-import time
+import time, os, sqlite3
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 CV_INPUT_DIRECTORY = PROJECT_ROOT / "components" / "vlm_core_data_extraction" / "assets" / "original_cvs"
+# unimplemented!! CV_OUTPUT_DIRECTORY = PROJECT_ROOT / "components" / "cv_output_generation" / ""
 app = FastAPI()
 
-@app.get("/cvs")
+@app.get("/cvs") # ONLY METADATA
 def get_cvs():
-    
-    return
+    all_metadata = []
+    query = "SELECT * FROM Metadata"
+    for cv in os.listdir(CV_OUTPUT_DIRECTORY):
+        metadata = {}
+        metadata["filename"] = cv
+    return all_metadata
 
-@app.get("/cvs/{cv_id}")
-def get_cv_by_id():
+@app.get("/cvs/{cv_id}") # FULL DOCUMENT
+def get_cv_by_id(cv_id: str):
+    with open(CV_OUTPUT_DIRECTORY / cv_id) as file:
 
-    return
+    return file
 
 @app.post("/cvs")
 async def upload_cv(file: UploadFile):
