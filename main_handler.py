@@ -1,10 +1,13 @@
-"""PDF (or saved RawCV JSON) -> complete, augmented CV JSON; no PDF rendering."""
+"""PDF (or saved RawCV JSON) -> augmented CV JSON and an Axxes concept PDF."""
 import argparse
 import gc
 from pathlib import Path
 import sys
 
 from pydantic import Field
+
+from components.cv_output_generation.cv_data_converter import convert_to_commercial_cv
+from components.cv_output_generation.pdf_generator import generate_pdf, pdf_filename
 
 from components.vlm_core_data_extraction.schemas import (
     RawCV, PersonalInformation, Education, Certificate, Language, Training, Weblink,
@@ -66,7 +69,10 @@ def run_pipeline(
     introduction_4bit: bool = False,
     test_introduction: bool = False,
 ) -> PipelineCV:
+    """Save pipeline JSON and create a concept PDF named after the candidate."""
     input_path, output_path = Path(input_path), Path(output_path)
+    if output_path.suffix.lower() != ".json":
+        raise ValueError("Output must be a .json file; the PDF is saved beside it")
     if input_path.suffix.lower() not in {".pdf", ".json"}:
         raise ValueError("Input must be a PDF or extracted RawCV JSON")
     if extract and input_path.suffix.lower() != ".pdf":
@@ -83,8 +89,9 @@ def run_pipeline(
         protected.extend([cached_path, cached_path.with_name(f"{input_path.stem}_raw_response.txt")])
     if interview is not None:
         protected.append(interview)
-    if output_path.resolve() in {p.resolve() for p in protected}:
-        raise ValueError("Output must not overwrite an input or raw extraction artifact")
+    protected_paths = {p.resolve() for p in protected}
+    if output_path.resolve() in protected_paths:
+        raise ValueError("JSON output must not overwrite an input or raw extraction artifact")
 
     # Validate auxiliary inputs before loading expensive models.
     transcript = Path(interview).read_text(encoding="utf-8") if interview else None
@@ -97,6 +104,10 @@ def run_pipeline(
         if not input_path.is_file():
             raise FileNotFoundError(input_path)
         raw_cv = extract_pdf(input_path)
+
+    pdf_path = output_path.parent / pdf_filename(raw_cv.personal_information.name or "")
+    if pdf_path.resolve() in protected_paths:
+        raise ValueError("PDF output must not overwrite an input or raw extraction artifact")
 
     predictor = GLiNERProficiencyPredictor(adapter) if adapter else None
     try:
@@ -124,13 +135,16 @@ def run_pipeline(
     result = PipelineCV.model_validate(data)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(result.model_dump_json(indent=2), encoding="utf-8")
+
+    commercial_cv = convert_to_commercial_cv(result.model_dump())
+    generate_pdf(commercial_cv, pdf_path)
     return result
 
 
 def main(argv: list[str] | None = None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", nargs="?", type=Path, help=f"Original PDF or saved RawCV JSON (default: {DEFAULT_INPUT})")
-    parser.add_argument("output", nargs="?", type=Path, help="Destination augmented CV JSON (default: outputs/cv_data.json)")
+    parser.add_argument("output", nargs="?", type=Path, help="Destination pipeline JSON; named PDF goes in the same folder (default: outputs/cv_data.json)")
     parser.add_argument("--extract", action="store_true", help="Run VLM extraction on the supplied original PDF before transformation (default: use saved JSON)")
     parser.add_argument("--reuse-extraction", action="store_true", help="Read the PDF's saved extraction (also the default for PDF paths)")
     parser.add_argument("--interview", type=Path, help="Optional UTF-8 interview transcript")
@@ -151,6 +165,7 @@ def main(argv: list[str] | None = None):
         introduction_4bit=args.introduction_4bit, test_introduction=args.test_introduction,
     )
     print(f"Saved {len(result.skills)} skills and {len(result.projects)} projects: {args.output}")
+    print(f"Concept PDF saved to: {args.output.parent / pdf_filename(result.personal_information.name)}")
     print("Unknown ratings and review flags must be resolved before publication.")
     if result.introduction:
         print(f"\nIntroduction ({len(result.introduction.text.split())} words; review required):")

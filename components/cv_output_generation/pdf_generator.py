@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 from xml.sax.saxutils import escape
 from reportlab.graphics.shapes import Drawing, Rect, String
@@ -15,7 +16,6 @@ from .schemas import CommercialCV, ReviewStatus
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 ASSETS = Path(__file__).resolve().parent / "assets"
 INPUT_PATH = PROJECT_ROOT / "outputs" / "commercial_cv.json"
-OUTPUT_PATH = PROJECT_ROOT / "outputs" / "axxes_cv.pdf"
 PAGE_WIDTH, PAGE_HEIGHT = A4
 MARGIN = 36
 WIDTH = PAGE_WIDTH - 2 * MARGIN
@@ -40,6 +40,12 @@ STYLES = {
     "tag": ParagraphStyle("Tag", parent=BODY, fontSize=9, leading=12, spaceAfter=0),
     "small": ParagraphStyle("Small", parent=BODY, fontSize=8, leading=11, textColor=colors.grey),
 }
+
+def pdf_filename(name: str) -> str:
+    safe_name = re.sub(r"[^\w-]+", "_", name.lower()).strip("_")
+    if not safe_name:
+        raise ValueError("De naam bevat geen bruikbare tekens voor een bestandsnaam.")
+    return f"{safe_name}_axxes_cv.pdf"
 
 def load_fonts():
     if "Axxes" not in pdfmetrics.getRegisteredFontNames():
@@ -289,15 +295,17 @@ def generate_pdf(cv: CommercialCV, output_path: Path):
     document.addPageTemplates(PageTemplate(id="Axxes", frames=[frame], onPage=draw_page))
     document.build(content)
 
-def generate_pdf_file(input_path: Path, output_path: Path):
-    if input_path.resolve() == output_path.resolve():
+def generate_pdf_file(input_path: Path, output_path: Path | None = None):
+    if output_path is not None and input_path.resolve() == output_path.resolve():
         raise ValueError("De uitvoer mag het JSON-invoerbestand niet overschrijven.")
     cv = CommercialCV.model_validate_json(input_path.read_text(encoding="utf-8"))
+    if output_path is None:
+        output_path = input_path.parent / pdf_filename(cv.personal_information.name)
     generate_pdf(cv, output_path)
     print(f"Axxes-concept-cv opgeslagen in: {output_path}")
 
 def main():
-    generate_pdf_file(INPUT_PATH, OUTPUT_PATH)
+    generate_pdf_file(INPUT_PATH)
 
 if __name__ == "__main__":
     main()
