@@ -1,16 +1,29 @@
 # from lastcomponent import get_output_data
-from fastapi import FastAPI, File, UploadFile
+from fastapi import FastAPI, File, UploadFile, Header
 from fastapi.responses import Response, FileResponse
 from pathlib import Path
-import time, os, sqlite3, json
+from typing import Annotated
+import time, os, sqlite3, json, dotenv, hmac
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 CV_INPUT_DIRECTORY = PROJECT_ROOT / "components" / "vlm_core_data_extraction" / "assets" / "original_cvs"
 # unimplemented!! CV_OUTPUT_DIRECTORY = PROJECT_ROOT / "components" / "cv_output_generation" / ""
 DB_PATH = PROJECT_ROOT / "components" / "cv_output_generation" / "output" / "db.sqlite"
+TOKEN_NAMES = {
+    "user": "API_USER_TOKEN",
+    "publisher": "API_PUBLISHER_TOKEN",
+    "administrator": "API_ADMINISTRATOR_TOKEN",
+}
 app = FastAPI()
+dotenv.load_dotenv(PROJECT_ROOT / ".env") 
+"""Info:
+Set the following tokens in .env before using the api:
+- API_USER_TOKEN
+- API_PUBLISHER_TOKEN
+- API_ADMINISTRATOR_TOKEN
+"""
 
 @app.get("/cvs") # ONLY METADATA
-def get_cvs():
+def get_cvs(Headers: Annotated[list[str] | None, Header()] = None):
     all_metadata = []
     query = "SELECT * FROM Metadata"
     try:
@@ -52,3 +65,15 @@ def read_db(query):
     response = cursor.execute(query)
     connection.close()
     return response.fetchall()
+
+def authorize_request(level: str, headers: dict) -> bool:
+    name = TOKEN_NAMES.get(level.lower().strip())
+    if name is None:
+        raise ValueError("Passed level doesn't exist!")
+
+    expected = os.environ.get(name)
+    provided = headers.get(name)
+    if not expected or not provided:
+        return False
+
+    return hmac.compare_digest(expected.encode(), provided.encode())

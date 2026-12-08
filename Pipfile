@@ -22,6 +22,7 @@ pillow = "*"
 pymupdf = "*"
 fastapi = "*"
 python-multipart = "*"
+python-dotenv = "*"
 
 [dev-packages]
 pytest = "*"
