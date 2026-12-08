@@ -22,3 +22,8 @@ def convert_introduction(data: dict) -> ReviewableText | None:
         return ReviewableText(text=original.strip(), review_reasons=["Controleer de oorspronkelijke introductie."])
     
     return None
+
+def convert_skill(data: dict) -> CommercialSkill:
+    proficiency = data.get("proficiency")
+    score = proficiency["level"] if proficiency else None
+    return CommercialSkill(name=data["name"], category=data.get("category"), proficiency_score=score, review_reasons=list(data.get("review_reasons", [])))
