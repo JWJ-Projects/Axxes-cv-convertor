@@ -1,3 +1,5 @@
+import json
+from pathlib import Path
 from .schemas import (
     CommercialCV,
     CommercialCertificate,
@@ -11,6 +13,10 @@ from .schemas import (
     PersonalInformation,
     ReviewableText,
 )
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+INPUT_PATH = PROJECT_ROOT / "outputs" / "cv_data.json"
+OUTPUT_PATH = PROJECT_ROOT / "outputs" / "commercial_cv.json"
 
 def convert_introduction(data: dict) -> ReviewableText | None:
     generated = data.get("introduction")
@@ -46,7 +52,14 @@ def convert_language(data: dict) -> CommercialLanguage:
     if overall and overall.strip():
         reasons.append(f"Algemeen taalniveau in de bron: {overall}. Bevestig de afzonderlijke talavaardigheden.")
 
-    return CommercialLanguage(name=data["name"], understanding=levels["understanding"], speaking=levels["speaking"], writing=levels["speaking"], review_reasons=reasons)
+    return CommercialLanguage(
+        name=data["name"], 
+        understanding=levels["understanding"], 
+        speaking=levels["speaking"], 
+        writing=levels["writing"],
+        overall_level=overall, 
+        review_reasons=reasons
+    )
 
 def convert_project(data: dict) -> CommercialProject:
     return CommercialProject(
@@ -114,3 +127,28 @@ def convert_to_commercial_cv(data: dict, profile_image_path: str | None = None) 
         additional_information=list(data.get("additional_information", [])),
         profile_image_path=profile_image_path,
     )
+
+def convert_cv_file(input_path: Path, output_path: Path, profile_image_path: str | None = None) -> CommercialCV:
+    if output_path.resolve() == input_path.resolve():
+        raise ValueError("De uitvoer mag het invoerbestand niet overschrijven.")
+
+    if profile_image_path and output_path.resolve() == Path(profile_image_path).resolve():
+        raise ValueError("De uitvoer mag de foto niet overschrijven.")
+
+    data = json.loads(input_path.read_text(encoding="utf-8"))
+    cv = convert_to_commercial_cv(data, profile_image_path=profile_image_path)
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(cv.model_dump_json(indent=2), encoding="utf-8")
+    print(f"CommercialCV opgeslagen in: {output_path}")
+    return cv
+
+
+def main():
+    convert_cv_file(INPUT_PATH, OUTPUT_PATH)
+
+
+if __name__ == "__main__":
+    main()
+
+# De converter wordt gestart via: pipenv run python -m components.cv_output_generation.cv_data_converter
