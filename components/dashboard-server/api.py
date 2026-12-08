@@ -1,13 +1,13 @@
 # from lastcomponent import get_output_data
-from fastapi import FastAPI, File, UploadFile, Header
+from fastapi import FastAPI, File, UploadFile, Request
 from fastapi.responses import Response, FileResponse
 from pathlib import Path
 from typing import Annotated
 import time, os, sqlite3, json, dotenv, hmac
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 CV_INPUT_DIRECTORY = PROJECT_ROOT / "components" / "vlm_core_data_extraction" / "assets" / "original_cvs"
-# unimplemented!! CV_OUTPUT_DIRECTORY = PROJECT_ROOT / "components" / "cv_output_generation" / ""
-DB_PATH = PROJECT_ROOT / "components" / "cv_output_generation" / "output" / "db.sqlite"
+CV_OUTPUT_DIRECTORY = PROJECT_ROOT / "components" / "cv_output_generation" / "output"
+DB_PATH = CV_OUTPUT_DIRECTORY / "db.sqlite"
 TOKEN_NAMES = {
     "user": "API_USER_TOKEN",
     "publisher": "API_PUBLISHER_TOKEN",
@@ -23,7 +23,8 @@ Set the following tokens in .env before using the api:
 """
 
 @app.get("/cvs") # ONLY METADATA
-def get_cvs(headers: Annotated[list[str] | None, Header()] = None):
+async def get_cvs(request: Request):
+    headers = request.headers
     if not authorize_request("user", headers):
         return Response("The required access token was invalid or missing!", status_code=403)
     all_metadata = []
@@ -44,7 +45,8 @@ def get_cvs(headers: Annotated[list[str] | None, Header()] = None):
     return json.dumps(all_metadata)
 
 @app.get("/cvs/{cv_id}") # FULL DOCUMENT
-def get_cv_by_id(cv_id: str, headers: Annotated[list[str] | None, Header()] = None):
+def get_cv_by_id(cv_id: str, request: Request):
+    headers = request.headers
     if not authorize_request("user", headers):
         return Response("The required access token was invalid or missing!", status_code=403)
     path = CV_OUTPUT_DIRECTORY / cv_id
@@ -53,10 +55,12 @@ def get_cv_by_id(cv_id: str, headers: Annotated[list[str] | None, Header()] = No
     return FileResponse(path, status_code=200)
 
 @app.post("/cvs")
-async def upload_cv(file: UploadFile, headers: Annotated[list[str] | None, Header()] = None):
+async def upload_cv(file: UploadFile, request: Request):
+    headers = request.headers
     if not authorize_request("publisher", headers):
         return Response("The required access token was invalid or missing!", status_code=403)
-    filename = time.asctime() + ".pdf"
+    filename = str(time.time()) + ".pdf"
+    print(filename)
     try:
         content = await file.read()
         with open(CV_INPUT_DIRECTORY / filename, "wb") as opened_file:

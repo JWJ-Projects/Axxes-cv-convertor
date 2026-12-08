@@ -20,9 +20,10 @@ accelerate = "*"
 bitsandbytes = "*"
 pillow = "*"
 pymupdf = "*"
-fastapi = "*"
 python-multipart = "*"
 python-dotenv = "*"
+uvicorn = "*"
+fastapi = {extras = ["standard"], version = "*"}
 
 [dev-packages]
 pytest = "*"
