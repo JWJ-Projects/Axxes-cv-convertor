@@ -60,3 +60,57 @@ def convert_project(data: dict) -> CommercialProject:
         skills=list(data.get("skills", [])),
         review_reasons=list(data.get("review_reasons", [])),
     )
+
+def convert_to_commercial_cv(data: dict, profile_image_path: str | None = None) -> CommercialCV:
+    if data.get("schema_version") != "1.0":
+        raise ValueError("De converter verwacht schema_version '1.0'.")
+
+    converted_skills = []
+    for skill in data.get("skills", []):
+        converted_skill = convert_skill(skill)
+        converted_skills.append(converted_skill)
+
+    converted_languages = []
+    for language in data.get("languages", []):
+        converted_language = convert_language(language)
+        converted_languages.append(converted_language)
+
+    converted_projects = []
+    for project in data.get("projects", []):
+        converted_project = convert_project(project)
+        converted_projects.append(converted_project)
+
+    converted_education = []
+    for education in data.get("education", []):
+        converted_item = CommercialEducation.model_validate(education)
+        converted_education.append(converted_item)
+
+    converted_certificates = []
+    for certificate in data.get("certificates", []):
+        converted_certificate = CommercialCertificate.model_validate(certificate)
+        converted_certificates.append(converted_certificate)
+
+    converted_trainings = []
+    for training in data.get("trainings", []):
+        converted_training = CommercialTraining.model_validate(training)
+        converted_trainings.append(converted_training)
+
+    converted_weblinks = []
+    for weblink in data.get("weblinks", []):
+        converted_weblink = CommercialWeblink.model_validate(weblink)
+        converted_weblinks.append(converted_weblink)
+
+    return CommercialCV(
+        schema_version=data["schema_version"],
+        personal_information=PersonalInformation.model_validate(data["personal_information"]),
+        introduction=convert_introduction(data),
+        skills=converted_skills,
+        languages=converted_languages,
+        projects=converted_projects,
+        education=converted_education,
+        certificates=converted_certificates,
+        trainings=converted_trainings,
+        weblinks=converted_weblinks,
+        additional_information=list(data.get("additional_information", [])),
+        profile_image_path=profile_image_path,
+    )
