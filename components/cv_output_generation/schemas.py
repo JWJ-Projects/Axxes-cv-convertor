@@ -42,6 +42,7 @@ class CommercialLanguage(BaseModel):
     understanding: LanguageLevel | None = None
     speaking: LanguageLevel | None = None
     writing: LanguageLevel | None = None
+    overall_level: str | None = None
     review_status: ReviewStatus = ReviewStatus.PENDING
     review_reasons: list[str] = Field(default_factory=list)
 
