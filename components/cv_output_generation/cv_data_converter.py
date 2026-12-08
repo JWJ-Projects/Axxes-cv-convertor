@@ -27,3 +27,23 @@ def convert_skill(data: dict) -> CommercialSkill:
     proficiency = data.get("proficiency")
     score = proficiency["level"] if proficiency else None
     return CommercialSkill(name=data["name"], category=data.get("category"), proficiency_score=score, review_reasons=list(data.get("review_reasons", [])))
+
+def convert_language(data: dict) -> CommercialLanguage:
+    levels = {}
+    reasons = []
+    for field in ("understanding", "speaking", "writing"):
+        value = data.get(field)
+        if value is None or not value.strip():
+            levels[field] = None
+            continue
+        try:
+            levels[field] = LanguageLevel(value.strip().lower())
+        except ValueError:
+            levels[field] = None
+            reasons.append(f"Onbekend taalniveau bij {field}: {value}.")
+
+    overall = data.get("overall_level")
+    if overall and overall.strip():
+        reasons.append(f"Algemeen taalniveau in de bron: {overall}. Bevestig de afzonderlijke talavaardigheden.")
+
+    return CommercialLanguage(name=data["name"], understanding=levels["understanding"], speaking=levels["speaking"], writing=levels["speaking"], review_reasons=reasons)
