@@ -5,7 +5,9 @@ from pathlib import Path
 import torch
 from pydantic import ValidationError
 from transformers import AutoProcessor, BitsAndBytesConfig, Qwen3VLForConditionalGeneration
+from torch.nn.attention import SDPBackend, sdpa_kernel
 
+from .attention import register_expanded_kv_sdpa
 from .helpers import render_pdf, validate_response
 from .prompts import build_prompt
 from .schemas import RawCV
@@ -35,7 +37,7 @@ def load_model():
         quantization_config=quantization,
         device_map={"": 0},
         dtype=torch.float16,
-        attn_implementation="sdpa",
+        attn_implementation=register_expanded_kv_sdpa(),
     )
 
     model.eval()
@@ -72,11 +74,13 @@ def extract_cv(processor, model, images):
 
     start = time.perf_counter()
 
-    with torch.inference_mode():
+    with torch.inference_mode(), sdpa_kernel(SDPBackend.EFFICIENT_ATTENTION):
         output = model.generate(
             **inputs,
             max_new_tokens=MAX_NEW_TOKENS,
             do_sample=False,
+            use_cache=True,
+            logits_to_keep=1,
         )
 
     torch.cuda.synchronize()
