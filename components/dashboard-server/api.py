@@ -23,7 +23,9 @@ Set the following tokens in .env before using the api:
 """
 
 @app.get("/cvs") # ONLY METADATA
-def get_cvs(Headers: Annotated[list[str] | None, Header()] = None):
+def get_cvs(headers: Annotated[list[str] | None, Header()] = None):
+    if not authorize_request("user", headers):
+        return Response("The required access token was invalid or missing!", status_code=403)
     all_metadata = []
     query = "SELECT * FROM Metadata"
     try:
@@ -42,14 +44,18 @@ def get_cvs(Headers: Annotated[list[str] | None, Header()] = None):
     return json.dumps(all_metadata)
 
 @app.get("/cvs/{cv_id}") # FULL DOCUMENT
-def get_cv_by_id(cv_id: str):
+def get_cv_by_id(cv_id: str, headers: Annotated[list[str] | None, Header()] = None):
+    if not authorize_request("user", headers):
+        return Response("The required access token was invalid or missing!", status_code=403)
     path = CV_OUTPUT_DIRECTORY / cv_id
     if not os.path.exists(path):
         return Response("The requested file doesn't exist!", status_code=404)
     return FileResponse(path, status_code=200)
 
 @app.post("/cvs")
-async def upload_cv(file: UploadFile):
+async def upload_cv(file: UploadFile, headers: Annotated[list[str] | None, Header()] = None):
+    if not authorize_request("publisher", headers):
+        return Response("The required access token was invalid or missing!", status_code=403)
     filename = time.asctime() + ".pdf"
     try:
         content = await file.read()
