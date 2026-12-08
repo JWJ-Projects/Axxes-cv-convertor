@@ -20,8 +20,13 @@ accelerate = "*"
 bitsandbytes = "*"
 pillow = "*"
 pymupdf = "*"
+python-multipart = "*"
+python-dotenv = "*"
+uvicorn = "*"
+fastapi = {extras = ["standard"], version = "*"}
 
 [dev-packages]
+pytest = "*"
 
 [requires]
 python_version = "3.12"
