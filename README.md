@@ -53,4 +53,23 @@ pip install torch==2.13.0 torchvision==0.28.0 --index-url https://download.pytor
 Then it should be fixed.
 ## Infrastructure
 
-To be added...
+### API
+
+The API provides routes, allowing management of the input -and outputdata. 
+You can run it with the following command:
+```
+pipenv run fastapi dev
+```
+The following routes are available for the API:
+| verb   | route               | input            | output                                | authorization level |
+|--------|---------------------|------------------|---------------------------------------|---------------------|
+| GET    | /output_cvs         | /                | json response with output cv metadata | user                |
+| GET    | /output_cvs/{cv_id} | cv_id            | single output cv (actual file)        | user                |
+| POST   | /input_cvs          | cv (actual file) | /                                     | publisher           |
+| DELETE | /input_cvs          | /                | /                                     | administrator       |
+| DELETE | /output_cvs         | /                | /                                     | administrator       |
+
+If you want to use the POST route check here for information on uploading files over HTTP:
+https://www.postman.com/postman/postman-answers/documentation/t38ia1u/upload-a-file-via-post-request?sideView=agentMode
+
+Don't forget to set the correct environment variables before using the API!
