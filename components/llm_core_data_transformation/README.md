@@ -11,16 +11,20 @@ the original extracted CV.
 pipenv run python main_handler.py components/vlm_core_data_extraction/outputs/raw_cv.json outputs/skills.json
 ```
 
-Optional interview and model inference:
+Optional interview and custom adapter (GLiNER inference is enabled by default):
 
 ```bash
 pipenv run python main_handler.py components/vlm_core_data_extraction/outputs/raw_cv.json outputs/skills.json --interview interview.txt --adapter components/llm_core_data_transformation/decide_proficiency_finetuned_stage1/best
 ```
 
 Alternatively use `python -m components.llm_core_data_transformation.skills_handler`.
-The skills stage does not load a model unless `--adapter` is provided and
-eligible textual evidence needs classification. An explicitly requested missing
-adapter raises an error rather than silently using the base model.
+Both CLIs default to `decide_proficiency_finetuned_stage1/best` in this component.
+GLiNER loads lazily when eligible textual evidence needs classification; its base
+weights may download on first use. Use `--no-inference` to disable model loading,
+or `--adapter PATH` to override the adapter. A missing adapter raises an error
+rather than silently using the base model. `run_pipeline(..., adapter=None)` also
+disables inference. The low-level `transform_skills` function remains dependency-
+injected: pass a `GLiNERProficiencyPredictor()` explicitly to enable inference.
 
 Programmatic use:
 
@@ -115,7 +119,7 @@ List order follows first appearance (CV skills, projects, then interview).
 - Explicit ratings take precedence over model inference. Free-text contradictory
   claims are not automatically detected; this needs semantic conflict detection
   or human review.
-- Optional GLiNER inference receives the target skill and its associated project
+- Default CLI GLiNER inference receives the target skill and its associated project
   or interview text, never the whole candidate profile. Short/bare evidence is
   excluded using a five-word minimum heuristic. Longer technology lists and
   negated/hypothetical mentions may still pass: every model prediction requires

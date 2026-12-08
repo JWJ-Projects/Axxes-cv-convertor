@@ -6,6 +6,7 @@ from .proficiency_format import format_proficiency_input
 from .schemas import LABELS, StandardizedProficiency, StandardizedSkill
 
 COMPONENT_DIR = Path(__file__).resolve().parent
+DEFAULT_ADAPTER = COMPONENT_DIR / "decide_proficiency_finetuned_stage1" / "best"
 
 # A predictor receives a canonical skill name and only its collected evidence.
 ProficiencyPredictor = Callable[[str, list[str]], str | None]
@@ -125,8 +126,8 @@ def predict(skill: StandardizedSkill, predictor: ProficiencyPredictor | None = N
 
 
 class GLiNERProficiencyPredictor:
-    """Opt-in lazy model loading; never downloads a model during transformation by default."""
-    def __init__(self, adapter_path: str | Path):
+    """Load GLiNER lazily when attributable evidence needs classification."""
+    def __init__(self, adapter_path: str | Path = DEFAULT_ADAPTER):
         self.adapter_path = Path(adapter_path)
         self.model = None
 
