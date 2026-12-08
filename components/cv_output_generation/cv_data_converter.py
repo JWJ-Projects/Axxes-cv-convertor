@@ -47,3 +47,16 @@ def convert_language(data: dict) -> CommercialLanguage:
         reasons.append(f"Algemeen taalniveau in de bron: {overall}. Bevestig de afzonderlijke talavaardigheden.")
 
     return CommercialLanguage(name=data["name"], understanding=levels["understanding"], speaking=levels["speaking"], writing=levels["speaking"], review_reasons=reasons)
+
+def convert_project(data: dict) -> CommercialProject:
+    return CommercialProject(
+        title=data.get("title"),
+        company=data.get("company"),
+        role=data.get("role"),
+        start_date=data.get("start_date"),
+        end_date=data.get("end_date"),
+        description=data.get("description"),
+        tasks=list(data.get("tasks", [])),
+        skills=list(data.get("skills", [])),
+        review_reasons=list(data.get("review_reasons", [])),
+    )
