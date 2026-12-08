@@ -1,8 +1,7 @@
 # from lastcomponent import get_output_data
-from fastapi import FastAPI, File, UploadFile, Request
+from fastapi import FastAPI, UploadFile, Request
 from fastapi.responses import Response, FileResponse
 from pathlib import Path
-from typing import Annotated
 import time, os, sqlite3, json, dotenv, hmac
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 CV_INPUT_DIRECTORY = PROJECT_ROOT / "components" / "vlm_core_data_extraction" / "assets" / "original_cvs"
