@@ -60,7 +60,6 @@ async def upload_cv(file: UploadFile, request: Request):
     if not authorize_request("publisher", headers):
         return Response("The required access token was invalid or missing!", status_code=403)
     filename = str(time.time()) + ".pdf"
-    print(filename)
     try:
         content = await file.read()
         with open(CV_INPUT_DIRECTORY / filename, "wb") as opened_file:
