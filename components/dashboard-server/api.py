@@ -22,8 +22,8 @@ Set the following tokens in .env before using the api:
 - API_ADMINISTRATOR_TOKEN
 """
 
-@app.get("/cvs") # ONLY METADATA
-async def get_cvs(request: Request):
+@app.get("/output_cvs") # ONLY METADATA
+async def output_get_cvs(request: Request):
     headers = request.headers
     if not authorize_request("user", headers):
         return Response("The required access token was invalid or missing!", status_code=403)
@@ -44,8 +44,8 @@ async def get_cvs(request: Request):
         all_metadata.append(metadata)
     return json.dumps(all_metadata)
 
-@app.get("/cvs/{cv_id}") # FULL DOCUMENT
-def get_cv_by_id(cv_id: str, request: Request):
+@app.get("/output_cvs/{cv_id}") # FULL DOCUMENT
+def get_output_cv_by_id(cv_id: str, request: Request):
     headers = request.headers
     if not authorize_request("user", headers):
         return Response("The required access token was invalid or missing!", status_code=403)
@@ -54,7 +54,7 @@ def get_cv_by_id(cv_id: str, request: Request):
         return Response("The requested file doesn't exist!", status_code=404)
     return FileResponse(path, status_code=200)
 
-@app.post("/cvs")
+@app.post("/input_cvs")
 async def upload_cv(file: UploadFile, request: Request):
     headers = request.headers
     if not authorize_request("publisher", headers):
@@ -67,6 +67,26 @@ async def upload_cv(file: UploadFile, request: Request):
     except Exception:
         return Response(f"{CV_INPUT_DIRECTORY / filename} upload has failed!", status_code=500)
     return Response(f"{CV_INPUT_DIRECTORY / filename} has been uploaded succesfully", status_code=201)
+
+@app.delete("/input_cvs")
+def delete_input_cvs(request: Request):
+    headers = request.headers
+    if not authorize_request("administrator", headers):
+        return Response("The required access token was invalid or missing!", status_code=403)
+    amount_of_files = len(os.listdir(CV_INPUT_DIRECTORY))
+    for file in os.listdir(CV_INPUT_DIRECTORY):
+        os.remove(CV_INPUT_DIRECTORY / file)
+    return Response(f"{amount_of_files} have succesfully been deleted", status_code=200)
+
+@app.delete("/output_cvs")
+def delete_output_cvs(request: Request):
+    headers = request.headers
+    if not authorize_request("administrator", headers):
+        return Response("The required access token was invalid or missing!", status_code=403)
+    amount_of_files = len(os.listdir(CV_OUTPUT_DIRECTORY))
+    for file in os.listdir(CV_OUTPUT_DIRECTORY):
+        os.remove(CV_OUTPUT_DIRECTORY / file)
+    return Response(f"{amount_of_files} have succesfully been deleted", status_code=200)
 
 def read_db(query):
     connection = sqlite3.connect(DB_PATH)
