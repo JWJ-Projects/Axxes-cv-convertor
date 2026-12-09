@@ -44,7 +44,7 @@ STYLES = {
 def pdf_filename(name: str) -> str:
     safe_name = re.sub(r"[^\w-]+", "_", name.lower()).strip("_")
     if not safe_name:
-        raise ValueError("De naam bevat geen bruikbare tekens voor een bestandsnaam.")
+        raise ValueError("The name contains no valid filename characters.")
     return f"{safe_name}_axxes_cv.pdf"
 
 def load_fonts():
@@ -182,7 +182,7 @@ def build_languages(languages):
     for language in languages:
         label = [paragraph(language.name, "heading")]
         if language.overall_level:
-            add_text(label, "Algemeen: " + language.overall_level, "small")
+            add_text(label, "Overall: " + language.overall_level, "small")
         row = [label]
         for level in (language.understanding, language.speaking, language.writing):
             value = "-"
@@ -201,7 +201,7 @@ def build_content(cv, photo_path):
     languages = visible_items(cv.languages)
     if skills:
         add_section(content, "Skills")
-        add_text(content, "? = niveau onbekend", "small")
+        add_text(content, "? = level unknown", "small")
         content.append(build_skills(skills))
     has_more_content = (
         projects or cv.education or cv.certificates or cv.trainings
@@ -266,24 +266,24 @@ def draw_page(canvas, document):
     canvas.drawString(MARGIN, 22, "info@axxes.com")
     canvas.drawRightString(PAGE_WIDTH - MARGIN, 22, "www.axxes.com")
     canvas.setFillColor(ORANGE)
-    canvas.drawCentredString(PAGE_WIDTH / 2, 22, f"Pagina {document.page}")
+    canvas.drawCentredString(PAGE_WIDTH / 2, 22, f"Page {document.page}")
     canvas.setFillColor(colors.grey)
     canvas.setFont("Axxes", 7)
-    canvas.drawCentredString(PAGE_WIDTH / 2, 39, "CONCEPT - nog te controleren")
+    canvas.drawCentredString(PAGE_WIDTH / 2, 39, "DRAFT - pending review")
     canvas.restoreState()
 
 # Build and save the document.
 def generate_pdf(cv: CommercialCV, output_path: Path):
     output_path = Path(output_path)
     if output_path.suffix.lower() != ".pdf":
-        raise ValueError("De uitvoer moet een .pdf-bestand zijn.")
+        raise ValueError("The output must be a .pdf file.")
     photo_path = None
     if cv.profile_image_path:
         photo_path = PROJECT_ROOT / cv.profile_image_path
         if not photo_path.is_file():
-            raise FileNotFoundError(f"Profielfoto niet gevonden: {photo_path}")
+            raise FileNotFoundError(f"Profile photo not found: {photo_path}")
         if photo_path.resolve() == output_path.resolve():
-            raise ValueError("De uitvoer mag de profielfoto niet overschrijven.")
+            raise ValueError("The output must not overwrite the profile photo.")
     load_fonts()
     content = build_content(cv, photo_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -297,12 +297,12 @@ def generate_pdf(cv: CommercialCV, output_path: Path):
 
 def generate_pdf_file(input_path: Path, output_path: Path | None = None):
     if output_path is not None and input_path.resolve() == output_path.resolve():
-        raise ValueError("De uitvoer mag het JSON-invoerbestand niet overschrijven.")
+        raise ValueError("The output must not overwrite the input JSON file.")
     cv = CommercialCV.model_validate_json(input_path.read_text(encoding="utf-8"))
     if output_path is None:
         output_path = input_path.parent / pdf_filename(cv.personal_information.name)
     generate_pdf(cv, output_path)
-    print(f"Axxes-concept-cv opgeslagen in: {output_path}")
+    print(f"Axxes draft CV saved to: {output_path}")
 
 def main():
     generate_pdf_file(INPUT_PATH)

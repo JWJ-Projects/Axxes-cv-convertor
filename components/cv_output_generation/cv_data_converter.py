@@ -25,7 +25,7 @@ def convert_introduction(data: dict) -> ReviewableText | None:
 
     original = data["personal_information"].get("introduction")
     if original and original.strip():
-        return ReviewableText(text=original.strip(), review_reasons=["Controleer de oorspronkelijke introductie."])
+        return ReviewableText(text=original.strip(), review_reasons=["Review the original introduction."])
     
     return None
 
@@ -46,11 +46,11 @@ def convert_language(data: dict) -> CommercialLanguage:
             levels[field] = LanguageLevel(value.strip().lower())
         except ValueError:
             levels[field] = None
-            reasons.append(f"Onbekend taalniveau bij {field}: {value}.")
+            reasons.append(f"Unknown language level for {field}: {value}.")
 
     overall = data.get("overall_level")
     if overall and overall.strip():
-        reasons.append(f"Algemeen taalniveau in de bron: {overall}. Bevestig de afzonderlijke talavaardigheden.")
+        reasons.append(f"Overall language level in the source: {overall}. Confirm the individual language skills.")
 
     return CommercialLanguage(
         name=data["name"], 
@@ -76,7 +76,7 @@ def convert_project(data: dict) -> CommercialProject:
 
 def convert_to_commercial_cv(data: dict, profile_image_path: str | None = None) -> CommercialCV:
     if data.get("schema_version") != "1.0":
-        raise ValueError("De converter verwacht schema_version '1.0'.")
+        raise ValueError("The converter expects schema_version '1.0'.")
 
     converted_skills = []
     for skill in data.get("skills", []):
@@ -130,17 +130,17 @@ def convert_to_commercial_cv(data: dict, profile_image_path: str | None = None) 
 
 def convert_cv_file(input_path: Path, output_path: Path, profile_image_path: str | None = None) -> CommercialCV:
     if output_path.resolve() == input_path.resolve():
-        raise ValueError("De uitvoer mag het invoerbestand niet overschrijven.")
+        raise ValueError("The output must not overwrite the input file.")
 
     if profile_image_path and output_path.resolve() == Path(profile_image_path).resolve():
-        raise ValueError("De uitvoer mag de foto niet overschrijven.")
+        raise ValueError("The output must not overwrite the photo.")
 
     data = json.loads(input_path.read_text(encoding="utf-8"))
     cv = convert_to_commercial_cv(data, profile_image_path=profile_image_path)
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(cv.model_dump_json(indent=2), encoding="utf-8")
-    print(f"CommercialCV opgeslagen in: {output_path}")
+    print(f"CommercialCV saved to: {output_path}")
     return cv
 
 
