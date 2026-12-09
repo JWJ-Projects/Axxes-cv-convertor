@@ -3,10 +3,18 @@ from pathlib import Path
 from typing import Callable
 
 from .proficiency_format import format_proficiency_input
+from .proficiency_evidence import usable_proficiency_evidence
 from .schemas import LABELS, StandardizedProficiency, StandardizedSkill
 
 COMPONENT_DIR = Path(__file__).resolve().parent
 DEFAULT_ADAPTER = COMPONENT_DIR / "decide_proficiency_finetuned_stage1" / "best"
+
+# Exact, conservative conversion policy; mapped synonyms still require review.
+LABEL_ALIASES = {
+    "beginner": "Junior", "basic": "Junior", "novice": "Junior",
+    "intermediate": "Confirmed", "proficient": "Confirmed",
+    "expert-level": "Expert",
+}
 
 # A predictor receives a canonical skill name and only its collected evidence.
 ProficiencyPredictor = Callable[[str, list[str]], str | None]
@@ -80,6 +88,8 @@ def predict(skill: StandardizedSkill, predictor: ProficiencyPredictor | None = N
             continue
         raw_text = str(raw.get("raw_value") or "").strip().casefold()
         label = next((label for label in LABELS if label.casefold() == raw_text), None)
+        mapped_label = LABEL_ALIASES.get(raw_text) if label is None else None
+        label = label or mapped_label
         numeric_level = None
         value, maximum = raw.get("value"), raw.get("maximum")
         if maximum == 4 and isinstance(value, (int, float)) and value in (1, 2, 3, 4):
@@ -103,13 +113,19 @@ def predict(skill: StandardizedSkill, predictor: ProficiencyPredictor | None = N
         reasons.append("Conflicting explicit proficiency ratings")
     elif explicit and not reasons:
         result.proficiency = explicit[0]
-    elif not explicit and not reasons and predictor is not None:
-        # A bare technology list is not evidence of a proficiency level.
-        texts = list(dict.fromkeys(
-            e.text for e in skill.evidence
-            if e.source in ("cv_project", "interview") and len(e.text.split()) >= 5
-        ))
-        if texts:
+        if any(str(e.original_proficiency.get("raw_value") or "").strip().casefold() in LABEL_ALIASES
+               for e in skill.evidence if e.original_proficiency):
+            reasons.append("Descriptive proficiency label mapped by conversion policy; confirm interpretation")
+    elif not explicit and not reasons:
+        candidates = [e.text for e in skill.evidence if e.source in ("cv_project", "interview")]
+        texts = list(dict.fromkeys(t for t in candidates if usable_proficiency_evidence(t)))
+        if not candidates:
+            reasons.append("Missing skill-specific project or interview context")
+        elif not texts:
+            reasons.append("Context lacks demonstrated activity or ability (list, question, negation or hypothetical)")
+        elif predictor is None:
+            reasons.append("Proficiency inference is disabled")
+        else:
             label = predictor(skill.name, texts)
             if label in LABELS:
                 result.proficiency = StandardizedProficiency(
@@ -118,6 +134,8 @@ def predict(skill: StandardizedSkill, predictor: ProficiencyPredictor | None = N
                 reasons.append("Model-inferred proficiency requires human confirmation")
             elif label is not None:
                 reasons.append("Predictor returned an unsupported proficiency label")
+            else:
+                reasons.append("Predictor could not determine a proficiency rating")
     if result.proficiency is None and not reasons:
         reasons.append("Insufficient evidence for a proficiency rating")
     result.review_reasons = list(dict.fromkeys(reasons))

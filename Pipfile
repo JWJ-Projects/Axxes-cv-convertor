@@ -24,6 +24,7 @@ python-multipart = "*"
 python-dotenv = "*"
 uvicorn = "*"
 fastapi = {extras = ["standard"], version = "*"}
+scipy = "*"
 
 [dev-packages]
 pytest = "*"
