@@ -2,8 +2,10 @@
 from fastapi import FastAPI, UploadFile, Request
 from fastapi.responses import Response, FileResponse
 from pathlib import Path
+import multiprocessing as mp
+import uuid
 import time, os, sqlite3, json, dotenv, hmac
-from ... main_handler import run_pipeline
+from main_handler import run_pipeline
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 CV_INPUT_DIRECTORY = PROJECT_ROOT / "components" / "vlm_core_data_extraction" / "assets" / "original_cvs"
 CV_OUTPUT_DIRECTORY = PROJECT_ROOT / "components" / "cv_output_generation" / "output"
@@ -14,6 +16,7 @@ TOKEN_NAMES = {
     "administrator": "API_ADMINISTRATOR_TOKEN",
 }
 app = FastAPI()
+ctx = mp.get_context("spawn")
 dotenv.load_dotenv(PROJECT_ROOT / ".env") 
 """Info:
 Set the following tokens in .env before using the api:
@@ -73,11 +76,32 @@ def transform_cv(cv_id: str, request: Request):
     headers = request.headers
     if not authorize_request("publisher", headers):
         return Response("The required access token was invalid or missing!", status_code=403)
-    try:
-        result = run_pipeline(input_path = CV_INPUT_DIRECTORY / cv_id)
-    except:
-        return Response("The pipeline has failed!", 500)
-    return Response(result, status_code = 200)
+    cv_id = cv_id.split(".")[0]
+    job_id = str(uuid.uuid4())
+    started_event = ctx.Event()
+    process = ctx.Process(
+        target=run_pipeline,
+        kwargs={
+            "input_path": PROJECT_ROOT / r"components\vlm_core_data_extraction\outputs" / (cv_id + ".json"),
+            "output_path": PROJECT_ROOT / "outputs" / (cv_id + "_" + job_id + ".json"),
+            "event": started_event
+        }
+    )
+    process.start()
+
+    if not started_event.wait(timeout=5):
+        if process.is_alive():
+            process.terminate()
+        process.join()
+
+        return Response("Pipeline failed to start", status_code=503)
+    return Response(json.dumps({
+        "job_id": job_id,
+        "status": "started",
+        "pid": process.pid
+    }))
+
+
 @app.delete("/input_cvs")
 def delete_input_cvs(request: Request):
     headers = request.headers

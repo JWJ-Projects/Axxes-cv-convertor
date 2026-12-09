@@ -65,6 +65,7 @@ def run_pipeline(
     introduction_model: str | None = None,
     introduction_4bit: bool = False,
     test_introduction: bool = False,
+    event = None
 ) -> PipelineCV:
     input_path, output_path = Path(input_path), Path(output_path)
     if input_path.suffix.lower() not in {".pdf", ".json"}:
@@ -98,6 +99,8 @@ def run_pipeline(
             raise FileNotFoundError(input_path)
         raw_cv = extract_pdf(input_path)
 
+    # Initialisation is done, now notify fastapi
+    event.set()
     predictor = GLiNERProficiencyPredictor(adapter) if adapter else None
     try:
         transformed = transform_skills(raw_cv, transcript, predictor=predictor)

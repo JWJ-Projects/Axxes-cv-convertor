@@ -22,8 +22,8 @@ pillow = "*"
 pymupdf = "*"
 python-multipart = "*"
 python-dotenv = "*"
-uvicorn = "*"
 fastapi = {extras = ["standard"], version = "*"}
+uvicorn = "*"
 
 [dev-packages]
 pytest = "*"
