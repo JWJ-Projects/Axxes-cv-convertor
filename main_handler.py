@@ -1,10 +1,13 @@
-"""PDF (or saved RawCV JSON) -> complete, augmented CV JSON; no PDF rendering."""
+"""PDF (or saved RawCV JSON) -> augmented CV JSON and an Axxes concept PDF."""
 import argparse
 import gc
 from pathlib import Path
 import sys
 
 from pydantic import Field
+
+from components.cv_output_generation.cv_data_converter import convert_to_commercial_cv
+from components.cv_output_generation.pdf_generator import generate_pdf, pdf_filename
 
 from components.vlm_core_data_extraction.schemas import (
     RawCV, PersonalInformation, Education, Certificate, Language, Training, Weblink,
@@ -14,7 +17,7 @@ from components.llm_core_data_transformation.introduction_generator import (
     GeneratedIntroduction, LocalIntroductionLLM, generate_introduction,
 )
 from components.llm_core_data_transformation.skills_handler import transform_skills, prepare_test_model
-from components.llm_core_data_transformation.proficiency_resolver import GLiNERProficiencyPredictor
+from components.llm_core_data_transformation.proficiency_resolver import DEFAULT_ADAPTER, GLiNERProficiencyPredictor
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 EXTRACTION_OUTPUT = PROJECT_ROOT / "components/vlm_core_data_extraction/outputs"
@@ -61,13 +64,16 @@ def run_pipeline(
     extract: bool = False,
     reuse_extraction: bool = False,
     interview: Path | None = None,
-    adapter: Path | None = None,
+    adapter: Path | None = DEFAULT_ADAPTER,
     introduction_model: str | None = None,
     introduction_4bit: bool = False,
     test_introduction: bool = False,
     event = None
 ) -> PipelineCV:
+    """Save pipeline JSON and create a concept PDF named after the candidate."""
     input_path, output_path = Path(input_path), Path(output_path)
+    if output_path.suffix.lower() != ".json":
+        raise ValueError("Output must be a .json file; the PDF is saved beside it")
     if input_path.suffix.lower() not in {".pdf", ".json"}:
         raise ValueError("Input must be a PDF or extracted RawCV JSON")
     if extract and input_path.suffix.lower() != ".pdf":
@@ -84,8 +90,9 @@ def run_pipeline(
         protected.extend([cached_path, cached_path.with_name(f"{input_path.stem}_raw_response.txt")])
     if interview is not None:
         protected.append(interview)
-    if output_path.resolve() in {p.resolve() for p in protected}:
-        raise ValueError("Output must not overwrite an input or raw extraction artifact")
+    protected_paths = {p.resolve() for p in protected}
+    if output_path.resolve() in protected_paths:
+        raise ValueError("JSON output must not overwrite an input or raw extraction artifact")
 
     # Validate auxiliary inputs before loading expensive models.
     transcript = Path(interview).read_text(encoding="utf-8") if interview else None
@@ -101,6 +108,10 @@ def run_pipeline(
 
     # Initialisation is done, now notify fastapi
     event.set()
+    pdf_path = output_path.parent / pdf_filename(raw_cv.personal_information.name or "")
+    if pdf_path.resolve() in protected_paths:
+        raise ValueError("PDF output must not overwrite an input or raw extraction artifact")
+
     predictor = GLiNERProficiencyPredictor(adapter) if adapter else None
     try:
         transformed = transform_skills(raw_cv, transcript, predictor=predictor)
@@ -127,17 +138,24 @@ def run_pipeline(
     result = PipelineCV.model_validate(data)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(result.model_dump_json(indent=2), encoding="utf-8")
+
+    commercial_cv = convert_to_commercial_cv(result.model_dump())
+    generate_pdf(commercial_cv, pdf_path)
     return result
 
 
 def main(argv: list[str] | None = None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", nargs="?", type=Path, help=f"Original PDF or saved RawCV JSON (default: {DEFAULT_INPUT})")
-    parser.add_argument("output", nargs="?", type=Path, help="Destination augmented CV JSON (default: outputs/cv_data.json)")
+    parser.add_argument("output", nargs="?", type=Path, help="Destination pipeline JSON; named PDF goes in the same folder (default: outputs/cv_data.json)")
     parser.add_argument("--extract", action="store_true", help="Run VLM extraction on the supplied original PDF before transformation (default: use saved JSON)")
     parser.add_argument("--reuse-extraction", action="store_true", help="Read the PDF's saved extraction (also the default for PDF paths)")
     parser.add_argument("--interview", type=Path, help="Optional UTF-8 interview transcript")
-    parser.add_argument("--adapter", type=Path, help="Opt into GLiNER proficiency inference")
+    inference = parser.add_mutually_exclusive_group()
+    inference.add_argument("--adapter", type=Path, default=DEFAULT_ADAPTER,
+                           help="GLiNER adapter directory (default: bundled stage1/best)")
+    inference.add_argument("--no-inference", dest="adapter", action="store_const", const=None,
+                           help="Disable GLiNER proficiency inference (no model loading)")
     parser.add_argument("--introduction-model", help="Local chat model path for introduction generation")
     parser.add_argument("--introduction-4bit", action="store_true", help="Quantize the introduction model (CUDA)")
     parser.add_argument("--test-introduction", action="store_true", help="Use saved CV and download/reuse introduction weights unless a model is supplied")
@@ -154,6 +172,7 @@ def main(argv: list[str] | None = None):
         introduction_4bit=args.introduction_4bit, test_introduction=args.test_introduction,
     )
     print(f"Saved {len(result.skills)} skills and {len(result.projects)} projects: {args.output}")
+    print(f"Concept PDF saved to: {args.output.parent / pdf_filename(result.personal_information.name)}")
     print("Unknown ratings and review flags must be resolved before publication.")
     if result.introduction:
         print(f"\nIntroduction ({len(result.introduction.text.split())} words; review required):")

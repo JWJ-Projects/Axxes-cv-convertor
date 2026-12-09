@@ -7,7 +7,7 @@ This is a custom pipeline that uses various NLP type models to parse, classify a
 ## Run the pipeline
 
 Transform the existing `components/vlm_core_data_extraction/outputs/Joppe_Iemants_CV.json`
-without running extraction or loading models:
+without running extraction (GLiNER proficiency inference is enabled by default):
 
 ```bash
 pipenv run python main_handler.py
@@ -21,8 +21,10 @@ pipenv run python main_handler.py --extract components/vlm_core_data_extraction/
 ```
 
 You can also supply any saved RawCV JSON as the first positional argument and an
-output path as the second. `--interview`, `--adapter`, `--introduction-model` and
-`--introduction-4bit` enable the optional transformation stages. Use `--help` for
+output path as the second. Use `--no-inference` for offline transformation without
+loading GLiNER, or `--adapter PATH` to override the default stage1/best adapter.
+`--interview`, `--introduction-model` and `--introduction-4bit` enable optional
+transformation stages. Use `--help` for
 all options. Without `--extract`, a PDF path selects its cached extraction JSON.
 
 The combined output preserves personal information, education, languages,
@@ -35,7 +37,7 @@ and final rendering remain separate.
 ## CV transformation
 
 The transformation component now produces renderer-ready projects and skills JSON
-from extracted CV data, with optional interview evidence, opt-in GLiNER proficiency
+from extracted CV data, with optional interview evidence, default GLiNER proficiency
 inference, and evidence-grounded introduction generation using a local chat LLM.
 See [the component guide](components/llm_core_data_transformation/README.md) for
 commands, the output contract, review policies, and tests.

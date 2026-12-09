@@ -1,5 +1,6 @@
 from gliner2 import AutoExtractor
 from gliner2.training.trainer import ExtractorTrainer, TrainingConfig
+import argparse
 import pandas as pd
 import json
 import torch
@@ -9,7 +10,9 @@ from sklearn.model_selection import train_test_split
 try:
     from components.llm_core_data_transformation.proficiency_format import format_proficiency_input
 except ModuleNotFoundError:  # Supports direct execution from this component directory.
-    from proficiency_format import format_proficiency_input
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from components.llm_core_data_transformation.proficiency_format import format_proficiency_input
 
 COMPONENT_DIR = Path(__file__).resolve().parent
 DATA_DIR = COMPONENT_DIR / "data"
@@ -51,14 +54,26 @@ def df_to_json(
     return str(json_train_path), str(json_val_path)
 
 def main():
+    parser = argparse.ArgumentParser(description="Train proficiency adapter on legacy or reviewed CV examples")
+    parser.add_argument("--reviewed-data", type=Path, help="Reviewed JSONL; candidates must have disjoint train/validation/test splits")
+    parser.add_argument("--output-dir", type=Path, default=COMPONENT_DIR / "decide_proficiency_cv")
+    args = parser.parse_args()
     print(torch.cuda.is_available())
-    df_train = pd.read_csv(DATA_DIR / "developer_proficiency_train_val.csv")
-    json_train_path, json_val_path = df_to_json(df_train)
+    if args.reviewed_data:
+        from components.llm_core_data_transformation.proficiency_dataset import load_examples, prepare_examples
+        prepared = args.output_dir / "dataset"
+        counts = prepare_examples(load_examples(args.reviewed_data), prepared)
+        if any(counts[s]["classifier_examples"] == 0 for s in ("train", "validation")):
+            raise ValueError("Reviewed training and validation splits must contain eligible labeled examples")
+        json_train_path, json_val_path = str(prepared / "train.jsonl"), str(prepared / "validation.jsonl")
+    else:
+        df_train = pd.read_csv(DATA_DIR / "developer_proficiency_train_val.csv")
+        json_train_path, json_val_path = df_to_json(df_train)
     model = AutoExtractor.from_pretrained(
         "fastino/GLiNER2.5-Decide"
     )
     config = TrainingConfig(
-        output_dir=str(COMPONENT_DIR / "decide_proficiency_finetuned_stage1"),
+        output_dir=str(args.output_dir),
         num_epochs=10,
         batch_size=16,
         eval_batch_size=16,

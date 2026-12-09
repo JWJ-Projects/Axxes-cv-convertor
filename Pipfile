@@ -20,10 +20,12 @@ accelerate = "*"
 bitsandbytes = "*"
 pillow = "*"
 pymupdf = "*"
+reportlab = "*"
 python-multipart = "*"
 python-dotenv = "*"
 fastapi = {extras = ["standard"], version = "*"}
 uvicorn = "*"
+scipy = "*"
 
 [dev-packages]
 pytest = "*"
