@@ -15,6 +15,7 @@ TOKEN_NAMES = {
     "publisher": "API_PUBLISHER_TOKEN",
     "administrator": "API_ADMINISTRATOR_TOKEN",
 }
+VALID_OUTPUT_FORMATS = ("pdf", "json")
 app = FastAPI()
 ctx = mp.get_context("spawn")
 jobs = {}
@@ -104,9 +105,14 @@ def transform_cv(cv_id: str, request: Request):
     }), status_code = 202)
 
 @app.get("/jobs/{job_id}")
-def get_pipeline(job_id: str, request: Request):
+async def get_pipeline(job_id: str, request: Request):
     print(jobs)
     headers = request.headers
+    body = await request.body()
+    body_obj = json.loads(str(body)[2:-1]) # Crude conversion from bytes object
+    format = body_obj.get("format", "pdf")
+    if format not in VALID_OUTPUT_FORMATS:
+        return Response(f"The format {format} is not valid!", status_code=422)
     if not authorize_request("publisher", headers):
         return Response("The required access token was invalid or missing!", status_code=403)
     process = jobs.get(job_id)
@@ -126,7 +132,11 @@ def get_pipeline(job_id: str, request: Request):
         return Response("Pipeline failed", status_code=500)
 
     path = (PROJECT_ROOT / "outputs" / job_id)
-    child_file = os.listdir(path)[0]
+    for file_candidate in os.listdir(path):
+        suffix = Path(file_candidate).suffix
+        if "." + format == suffix:
+            child_file = path / file_candidate
+            break
     path = path / child_file
     if not path.is_file():
         return Response(f"Result file missing: {path}", status_code=500)
