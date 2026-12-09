@@ -11,16 +11,20 @@ the original extracted CV.
 pipenv run python main_handler.py components/vlm_core_data_extraction/outputs/raw_cv.json outputs/skills.json
 ```
 
-Optional interview and model inference:
+Optional interview and custom adapter (GLiNER inference is enabled by default):
 
 ```bash
 pipenv run python main_handler.py components/vlm_core_data_extraction/outputs/raw_cv.json outputs/skills.json --interview interview.txt --adapter components/llm_core_data_transformation/decide_proficiency_finetuned_stage1/best
 ```
 
 Alternatively use `python -m components.llm_core_data_transformation.skills_handler`.
-The skills stage does not load a model unless `--adapter` is provided and
-eligible textual evidence needs classification. An explicitly requested missing
-adapter raises an error rather than silently using the base model.
+Both CLIs default to `decide_proficiency_finetuned_stage1/best` in this component.
+GLiNER loads lazily when eligible textual evidence needs classification; its base
+weights may download on first use. Use `--no-inference` to disable model loading,
+or `--adapter PATH` to override the adapter. A missing adapter raises an error
+rather than silently using the base model. `run_pipeline(..., adapter=None)` also
+disables inference. The low-level `transform_skills` function remains dependency-
+injected: pass a `GLiNERProficiencyPredictor()` explicitly to enable inference.
 
 Programmatic use:
 
@@ -109,17 +113,27 @@ List order follows first appearance (CV skills, projects, then interview).
   explicitly listed in CV skills/project skills; discovery skips them to reduce
   false positives. This rule-based extraction is a baseline, not semantic NER.
 - Explicit exact proficiency labels and integer ratings on a four-point scale
-  map directly. Five-star ratings, percentages and other scales require an
-  approved conversion policy; they remain unknown for now.
+  map directly. Conservative exact synonyms map with mandatory review:
+  beginner/basic/novice → Junior; intermediate/proficient → Confirmed;
+  expert-level → Expert. Original wording is retained. Five-star ratings,
+  percentages and other scales still require an approved conversion policy.
 - Conflicting explicit ratings remain unknown and are flagged, not averaged.
 - Explicit ratings take precedence over model inference. Free-text contradictory
   claims are not automatically detected; this needs semantic conflict detection
   or human review.
-- Optional GLiNER inference receives the target skill and its associated project
-  or interview text, never the whole candidate profile. Short/bare evidence is
-  excluded using a five-word minimum heuristic. Longer technology lists and
-  negated/hypothetical mentions may still pass: every model prediction requires
-  review. No uncalibrated confidence scores are exposed.
+- Default CLI GLiNER inference receives the target skill and its associated project
+  or interview text, never the whole candidate profile. Activity/ability cues replace
+  the five-word minimum: short work bullets qualify, bare lists do not. Obvious
+  questions, negations and hypothetical statements are excluded. This English
+  heuristic is not semantic verification and can miss paraphrases or mixed claims;
+  every model prediction requires review. No uncalibrated confidence scores are exposed.
+- Linked substantive project evidence includes the stated role and project dates.
+  Dates are explicitly marked as project dates, not skill tenure. Extraction now
+  asks for technologies named inside task bullets as well as dedicated lists;
+  existing saved extractions need re-extraction to benefit from prompt changes.
+- Unresolved review reasons distinguish missing context, rejected evidence,
+  disabled inference, unavailable prediction, invalid labels, unsupported scales
+  and conflicting explicit ratings.
 - Training, held-out evaluation and production inference use the same
   `Target technology` / `Evidence` wrapper. Adapters trained before this alignment
   must be retrained and evaluated before deployment.
@@ -133,6 +147,46 @@ List order follows first appearance (CV skills, projects, then interview).
   project fields and omit evidence/review metadata from the published PDF.
 - Evidence contains personal data. Do not log or publish it unnecessarily;
   only include renderer-required fields in the final public CV.
+
+## Reviewed CV training and coverage evaluation
+
+New tooling is provided; the existing adapter has **not** been retrained. Collect
+anonymized, consented CV/project/interview examples and have reviewers label them.
+Include terse bullets, indirect evidence and insufficient-evidence cases. Use null
+for genuinely unrateable examples, never default them to Junior. Keep all examples
+from a candidate in one split; reserve test candidates before tuning.
+
+Private JSONL format (one record per target skill):
+
+```json
+{"candidate_id":"anonymous-001","split":"train","skill":"Python","evidence":["Maintained production APIs independently."],"label":"Confirmed"}
+```
+
+Valid splits: `train`, `validation`, `test`. Valid labels: the four canonical
+labels or null. The loader rejects candidate and identical-input leakage across
+splits. Human review must additionally check near-duplicates and shared templates.
+
+```bash
+# Validate/export classifier examples and retained review/evaluation examples.
+pipenv run python -m components.llm_core_data_transformation.proficiency_dataset prepare private/reviewed_cv.jsonl
+
+# Train a new adapter, leaving the deployed stage1 adapter unchanged.
+pipenv run python components/llm_core_data_transformation/gliner2.5-decide_finetuning.py --reviewed-data private/reviewed_cv.jsonl --output-dir models/proficiency_cv
+
+# Compare the existing and new adapters on the SAME held-out candidates.
+pipenv run python -m components.llm_core_data_transformation.proficiency_dataset evaluate private/reviewed_cv.jsonl
+pipenv run python -m components.llm_core_data_transformation.proficiency_dataset evaluate private/reviewed_cv.jsonl --adapter models/proficiency_cv/best
+```
+
+The classifier is still four-class: null examples are retained for gate/coverage
+assessment, not converted into fake training labels. Reports include overall
+coverage, known-label coverage, accuracy on resolved known labels, false resolutions
+on insufficient evidence and a confusion matrix. Empty denominators report null.
+This evaluates the evidence gate and predictor, not explicit-rating conversion or
+extraction recall. Abstention beyond the gate needs a separately trained/calibrated
+model; current GLiNER can still overrate eligible but ambiguous text. Deploy the new
+adapter with `--adapter` only after held-out quality and false-resolution review.
+No real reviewed corpus is bundled, and no training or quality gains are claimed.
 
 ## Local LLM introduction generation
 

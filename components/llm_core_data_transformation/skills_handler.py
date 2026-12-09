@@ -7,7 +7,7 @@ import argparse
 from pathlib import Path
 
 from components.vlm_core_data_extraction.schemas import RawCV
-from .proficiency_resolver import GLiNERProficiencyPredictor, ProficiencyPredictor, predict
+from .proficiency_resolver import DEFAULT_ADAPTER, GLiNERProficiencyPredictor, ProficiencyPredictor, predict
 from .projects_handler import transform_projects
 from .schemas import StandardizedSkills
 from .skill_evidence import collect_skill_evidence
@@ -52,7 +52,11 @@ def main():
         help="Test with the saved CV; downloads/reuses Qwen weights unless --introduction-model is supplied",
     )
     parser.add_argument("--interview", type=Path, help="Optional UTF-8 transcript")
-    parser.add_argument("--adapter", type=Path, help="Opt into model inference with a trained adapter")
+    inference = parser.add_mutually_exclusive_group()
+    inference.add_argument("--adapter", type=Path, default=DEFAULT_ADAPTER,
+                           help="GLiNER adapter directory (default: bundled stage1/best)")
+    inference.add_argument("--no-inference", dest="adapter", action="store_const", const=None,
+                           help="Disable GLiNER proficiency inference (no model loading)")
     parser.add_argument("--introduction-model", help="Local/cached chat model for introduction generation")
     parser.add_argument("--introduction-4bit", action="store_true", help="Quantize the introduction model (CUDA)")
     args = parser.parse_args()
@@ -67,6 +71,8 @@ def main():
         args.interview and args.interview.resolve() == args.output.resolve()
     ):
         parser.error("Output must not overwrite an input file")
+    if args.adapter is not None and not args.adapter.is_dir():
+        parser.error(f"Adapter directory does not exist: {args.adapter}")
     raw_cv = RawCV.model_validate_json(args.input.read_text(encoding="utf-8"))
     transcript = args.interview.read_text(encoding="utf-8") if args.interview else None
     if args.test_introduction and not args.introduction_model:

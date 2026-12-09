@@ -2584,6 +2584,7 @@
                 "sha256:f55fa87b6c612ecd6b058f167c53231b1d14e412efe361d3d6e38b3631c73218",
                 "sha256:fdaf5ea890a6183d0565f51a61799d67081bd5b1cf03c5f4b3fd3732108625c9"
             ],
+            "index": "pypi",
             "markers": "python_version >= '3.12'",
             "version": "==1.18.1"
         },
@@ -2643,6 +2644,7 @@
             "markers": "python_version >= '3.10'",
             "version": "==3.8.0"
         },
+        "transformers": "*",
         "tokenizers": {
             "hashes": [
                 "sha256:114e2b55ed177179d59f4ab98200a4471e11e78f9e4b5a922d146740f96fcf52",

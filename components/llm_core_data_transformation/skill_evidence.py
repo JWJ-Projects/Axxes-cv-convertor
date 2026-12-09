@@ -4,6 +4,7 @@ import re
 from components.vlm_core_data_extraction.schemas import RawCV
 from .schemas import SkillEvidence, StandardizedSkill
 from .skill_normalizer import SkillNormalizer, key
+from .proficiency_evidence import usable_proficiency_evidence
 
 
 def collect_skill_evidence(
@@ -37,10 +38,19 @@ def collect_skill_evidence(
         names = list(project.skills) + normalizer.find_names(text)
         # Also attach evidence to previously listed skills, including short names.
         names += [s.name for s in skills.values() if normalizer.mentions(text, s.name)]
+        # Only enrich substantive, already-linked work evidence. A role/date alone
+        # does not prove ability, and project dates do not imply continuous usage.
+        context = []
+        if usable_proficiency_evidence(text):
+            if project.role:
+                context.append(f"Project role: {project.role}")
+            if project.start_date or project.end_date:
+                context.append(f"Project dates (not skill tenure): {project.start_date or 'unknown'} - {project.end_date or 'unknown'}")
+        evidence_text = "\n".join([text or ", ".join(project.skills), *context])
         for name in names:
             add(name, SkillEvidence(
                 source="cv_project", reference=f"projects/{index}",
-                text=text or ", ".join(project.skills), source_pages=project.source_pages,
+                text=evidence_text, source_pages=project.source_pages,
             ))
 
     # Line/sentence references are reproducible for an unchanged transcript.

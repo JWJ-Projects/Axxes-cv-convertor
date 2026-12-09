@@ -17,7 +17,7 @@ from components.llm_core_data_transformation.introduction_generator import (
     GeneratedIntroduction, LocalIntroductionLLM, generate_introduction,
 )
 from components.llm_core_data_transformation.skills_handler import transform_skills, prepare_test_model
-from components.llm_core_data_transformation.proficiency_resolver import GLiNERProficiencyPredictor
+from components.llm_core_data_transformation.proficiency_resolver import DEFAULT_ADAPTER, GLiNERProficiencyPredictor
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 EXTRACTION_OUTPUT = PROJECT_ROOT / "components/vlm_core_data_extraction/outputs"
@@ -64,7 +64,7 @@ def run_pipeline(
     extract: bool = False,
     reuse_extraction: bool = False,
     interview: Path | None = None,
-    adapter: Path | None = None,
+    adapter: Path | None = DEFAULT_ADAPTER,
     introduction_model: str | None = None,
     introduction_4bit: bool = False,
     test_introduction: bool = False,
@@ -148,7 +148,11 @@ def main(argv: list[str] | None = None):
     parser.add_argument("--extract", action="store_true", help="Run VLM extraction on the supplied original PDF before transformation (default: use saved JSON)")
     parser.add_argument("--reuse-extraction", action="store_true", help="Read the PDF's saved extraction (also the default for PDF paths)")
     parser.add_argument("--interview", type=Path, help="Optional UTF-8 interview transcript")
-    parser.add_argument("--adapter", type=Path, help="Opt into GLiNER proficiency inference")
+    inference = parser.add_mutually_exclusive_group()
+    inference.add_argument("--adapter", type=Path, default=DEFAULT_ADAPTER,
+                           help="GLiNER adapter directory (default: bundled stage1/best)")
+    inference.add_argument("--no-inference", dest="adapter", action="store_const", const=None,
+                           help="Disable GLiNER proficiency inference (no model loading)")
     parser.add_argument("--introduction-model", help="Local chat model path for introduction generation")
     parser.add_argument("--introduction-4bit", action="store_true", help="Quantize the introduction model (CUDA)")
     parser.add_argument("--test-introduction", action="store_true", help="Use saved CV and download/reuse introduction weights unless a model is supplied")

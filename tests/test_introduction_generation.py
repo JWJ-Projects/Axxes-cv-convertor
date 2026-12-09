@@ -164,7 +164,7 @@ class IntroductionTests(unittest.TestCase):
             source.parent.mkdir(parents=True)
             source.write_text(self.raw.model_dump_json(), encoding="utf-8")
             console = io.StringIO()
-            with patch("sys.argv", ["main_handler.py", "--test-introduction"]), patch(
+            with patch("sys.argv", ["main_handler.py", "--test-introduction", "--no-inference"]), patch(
                 "components.llm_core_data_transformation.skills_handler.PROJECT_ROOT", root,
             ), patch(
                 "components.llm_core_data_transformation.skills_handler.prepare_test_model",
@@ -183,7 +183,7 @@ class IntroductionTests(unittest.TestCase):
             source, output = Path(tmp) / "raw.json", Path(tmp) / "out.json"
             source.write_text(self.raw.model_dump_json(), encoding="utf-8")
             with patch("sys.argv", ["main_handler.py", str(source), str(output),
-                                   "--test-introduction", "--introduction-model", "custom-local"]), patch(
+                                   "--test-introduction", "--introduction-model", "custom-local", "--no-inference"]), patch(
                 "components.llm_core_data_transformation.skills_handler.prepare_test_model",
             ) as prepare, patch.object(LocalIntroductionLLM, "__call__", return_value=self.response()):
                 main()
@@ -204,7 +204,7 @@ class IntroductionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             source, output = Path(tmp) / "raw.json", Path(tmp) / "out.json"
             source.write_text(self.raw.model_dump_json(), encoding="utf-8")
-            args = ["main_handler.py", str(source), str(output)]
+            args = ["main_handler.py", str(source), str(output), "--no-inference"]
             with patch("sys.argv", args):
                 main()
             self.assertNotIn("introduction", json.loads(output.read_text()))
