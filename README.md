@@ -65,6 +65,8 @@ The following routes are available for the API:
 |--------|---------------------|------------------|---------------------------------------|---------------------|
 | GET    | /output_cvs         | /                | json response with output cv metadata | user                |
 | GET    | /output_cvs/{cv_id} | cv_id            | single output cv (actual file)        | user                |
+| GET    | /jobs/{job_id}      | job_id           | status of requested job               | publisher           |
+| POST   | /input_cvs/{cv_id}  | cv_id            | / (starts processing the requested cv)| publisher           |
 | POST   | /input_cvs          | cv (actual file) | /                                     | publisher           |
 | DELETE | /input_cvs          | /                | /                                     | administrator       |
 | DELETE | /output_cvs         | /                | /                                     | administrator       |
