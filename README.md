@@ -67,6 +67,8 @@ The following routes are available for the API:
 |--------|---------------------|------------------|---------------------------------------|---------------------|
 | GET    | /output_cvs         | /                | json response with output cv metadata | user                |
 | GET    | /output_cvs/{cv_id} | cv_id            | single output cv (actual file)        | user                |
+| GET    | /jobs/{job_id}      | job_id, format   | status of requested job               | publisher           |
+| POST   | /input_cvs/{cv_id}  | cv_id            | / (starts processing the requested cv)| publisher           |
 | POST   | /input_cvs          | cv (actual file) | /                                     | publisher           |
 | DELETE | /input_cvs          | /                | /                                     | administrator       |
 | DELETE | /output_cvs         | /                | /                                     | administrator       |
@@ -75,3 +77,8 @@ If you want to use the POST route check here for information on uploading files 
 https://www.postman.com/postman/postman-answers/documentation/t38ia1u/upload-a-file-via-post-request?sideView=agentMode
 
 Don't forget to set the correct environment variables before using the API!
+
+#### GET /jobs/{job_id} 
+Remember that **both** a job_id (as query) and a format (as body) need to be passed to the **jobs** endpoint.<br>
+Example body: `{"format": "json"}`<br>
+Example url: `http://127.0.0.1:8000/jobs/c44cec51-fee9-4504-9c4b-34f36b517741`<br>

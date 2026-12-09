@@ -23,8 +23,8 @@ pymupdf = "*"
 reportlab = "*"
 python-multipart = "*"
 python-dotenv = "*"
-uvicorn = "*"
 fastapi = {extras = ["standard"], version = "*"}
+uvicorn = "*"
 scipy = "*"
 
 [dev-packages]

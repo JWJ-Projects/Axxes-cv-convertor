@@ -68,6 +68,7 @@ def run_pipeline(
     introduction_model: str | None = None,
     introduction_4bit: bool = False,
     test_introduction: bool = False,
+    event = None
 ) -> PipelineCV:
     """Save pipeline JSON and create a concept PDF named after the candidate."""
     input_path, output_path = Path(input_path), Path(output_path)
@@ -105,6 +106,8 @@ def run_pipeline(
             raise FileNotFoundError(input_path)
         raw_cv = extract_pdf(input_path)
 
+    # Initialisation is done, now notify fastapi
+    event.set()
     pdf_path = output_path.parent / pdf_filename(raw_cv.personal_information.name or "")
     if pdf_path.resolve() in protected_paths:
         raise ValueError("PDF output must not overwrite an input or raw extraction artifact")
