@@ -1,6 +1,6 @@
 # from lastcomponent import get_output_data
 from fastapi import FastAPI, UploadFile, Request
-from fastapi.responses import Response, FileResponse
+from fastapi.responses import Response, FileResponse, JSONResponse
 from pathlib import Path
 import multiprocessing as mp
 import uuid
@@ -17,6 +17,7 @@ TOKEN_NAMES = {
 }
 app = FastAPI()
 ctx = mp.get_context("spawn")
+jobs = {}
 dotenv.load_dotenv(PROJECT_ROOT / ".env") 
 """Info:
 Set the following tokens in .env before using the api:
@@ -83,24 +84,57 @@ def transform_cv(cv_id: str, request: Request):
         target=run_pipeline,
         kwargs={
             "input_path": PROJECT_ROOT / r"components\vlm_core_data_extraction\outputs" / (cv_id + ".json"),
-            "output_path": PROJECT_ROOT / "outputs" / (cv_id + "_" + job_id + ".json"),
+            "output_path": PROJECT_ROOT / "outputs" / job_id / (cv_id + ".json"),
             "event": started_event
         }
     )
     process.start()
-
+    
     if not started_event.wait(timeout=5):
         if process.is_alive():
             process.terminate()
         process.join()
 
         return Response("Pipeline failed to start", status_code=503)
+    jobs[job_id] = process
     return Response(json.dumps({
         "job_id": job_id,
         "status": "started",
         "pid": process.pid
-    }))
+    }), status_code = 202)
 
+@app.get("/jobs/{job_id}")
+def get_pipeline(job_id: str, request: Request):
+    print(jobs)
+    headers = request.headers
+    if not authorize_request("publisher", headers):
+        return Response("The required access token was invalid or missing!", status_code=403)
+    process = jobs.get(job_id)
+
+    if process is None:
+        return Response("Job not found", status_code=404)
+
+    if process.is_alive():
+        return JSONResponse(
+            status_code=202,
+            content={"status": "running"}
+        )
+
+    process.join()
+
+    if process.exitcode != 0:
+        return Response("Pipeline failed", status_code=500)
+
+    path = (PROJECT_ROOT / "outputs" / job_id)
+    child_file = os.listdir(path)[0]
+    path = path / child_file
+    if not path.is_file():
+        return Response(f"Result file missing: {path}", status_code=500)
+
+    return FileResponse(
+        path=path,
+        media_type="application/json"
+    )
 
 @app.delete("/input_cvs")
 def delete_input_cvs(request: Request):
