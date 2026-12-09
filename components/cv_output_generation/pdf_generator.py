@@ -92,7 +92,7 @@ def period_text(start, end):
         return f"{start} - {end}"
     return start or end
 
-# Profiel en tabellen opbouwen met standaardonderdelen van ReportLab.
+# Build the profile and tables using standard ReportLab components.
 def build_profile(cv, photo_path):
     personal = cv.personal_information
     details = [paragraph(personal.name, "name"), paragraph(personal.current_occupation, "heading")]
@@ -193,7 +193,7 @@ def build_languages(languages):
     width = (WIDTH - 140) / 3
     return make_table(rows, [140, width, width, width])
 
-# Hier wordt bepaald welke cv-inhoud in de pdf komt.
+# Select the CV content to include in the PDF.
 def build_content(cv, photo_path):
     content = [build_profile(cv, photo_path), Spacer(1, 10)]
     skills = visible_items(cv.skills)
@@ -272,7 +272,7 @@ def draw_page(canvas, document):
     canvas.drawCentredString(PAGE_WIDTH / 2, 39, "CONCEPT - nog te controleren")
     canvas.restoreState()
 
-# Het document samenstellen en opslaan.
+# Build and save the document.
 def generate_pdf(cv: CommercialCV, output_path: Path):
     output_path = Path(output_path)
     if output_path.suffix.lower() != ".pdf":
@@ -310,4 +310,4 @@ def main():
 if __name__ == "__main__":
     main()
 
-# Het commando om een pdf te laten genereren via de terminal: pipenv run python -m components.cv_output_generation.pdf_generator
+# Generate a PDF from the terminal with: pipenv run python -m components.cv_output_generation.pdf_generator

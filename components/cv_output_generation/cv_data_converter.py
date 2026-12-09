@@ -151,4 +151,4 @@ def main():
 if __name__ == "__main__":
     main()
 
-# De converter wordt gestart via: pipenv run python -m components.cv_output_generation.cv_data_converter
+# Run the converter with: pipenv run python -m components.cv_output_generation.cv_data_converter
