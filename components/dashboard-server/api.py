@@ -3,6 +3,7 @@ from fastapi import FastAPI, UploadFile, Request
 from fastapi.responses import Response, FileResponse
 from pathlib import Path
 import time, os, sqlite3, json, dotenv, hmac
+from ... main_handler import run_pipeline
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 CV_INPUT_DIRECTORY = PROJECT_ROOT / "components" / "vlm_core_data_extraction" / "assets" / "original_cvs"
 CV_OUTPUT_DIRECTORY = PROJECT_ROOT / "components" / "cv_output_generation" / "output"
@@ -67,6 +68,16 @@ async def upload_cv(file: UploadFile, request: Request):
         return Response(f"{CV_INPUT_DIRECTORY / filename} upload has failed!", status_code=500)
     return Response(f"{CV_INPUT_DIRECTORY / filename} has been uploaded succesfully", status_code=201)
 
+@app.post("/input_cvs/{cv_id}")
+def transform_cv(cv_id: str, request: Request):
+    headers = request.headers
+    if not authorize_request("publisher", headers):
+        return Response("The required access token was invalid or missing!", status_code=403)
+    try:
+        result = run_pipeline(input_path = CV_INPUT_DIRECTORY / cv_id)
+    except:
+        return Response("The pipeline has failed!", 500)
+    return Response(result, status_code = 200)
 @app.delete("/input_cvs")
 def delete_input_cvs(request: Request):
     headers = request.headers
