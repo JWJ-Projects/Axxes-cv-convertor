@@ -109,7 +109,7 @@ async def get_pipeline(job_id: str, request: Request):
     print(jobs)
     headers = request.headers
     body = await request.body()
-    body_obj = json.loads(str(body)[2:-1]) # Crude conversion from bytes object
+    body_obj = json.loads(str(body)[2:-1].strip().lower()) # Crude conversion from bytes object
     format = body_obj.get("format", "pdf")
     if format not in VALID_OUTPUT_FORMATS:
         return Response(f"The format {format} is not valid!", status_code=422)
