@@ -40,6 +40,13 @@ EXTRACTION RULES
 - Keep descriptions exactly as written in the CV.
 - Associate explicitly listed tasks and skills with
   their corresponding projects.
+- Include technologies explicitly named inside project descriptions or task
+  bullets in that project's skills, not only technologies in a separate list.
+- Preserve stated responsibility, independence, complexity and duration in the
+  original descriptions/tasks; capture the stated role and project dates.
+- Link a technology only to the project where the document names it. A global
+  skills list does not establish use on every project. Machine learning does
+  not imply Python, and a project date range is not years of skill experience.
 - Do not invent project tasks, roles or technologies.
 - If a project has no named company, use null.
 
