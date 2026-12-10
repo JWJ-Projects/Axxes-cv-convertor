@@ -14,7 +14,7 @@ paths:
       summary: Returns metadata of all finished CVs.
       description: "Access level: user"
       responses:
-        "200": # status code
+        "200": # OK
           description: A JSON array with output cv metadata
           content:
             application/json:
@@ -22,24 +22,88 @@ paths:
                 type: array
                 items:
                   type: string
+        "403": # Unauthorized
+          description: Unauthorized
+          content:
+            text/plain:
+              schema:
+                type: string
   /input_cvs:
     post:
       summary: Upload an input CV.
       description: "Access level: publisher"
       responses:
-        "201": # status code
+        "201": # Created
           description: The file has been uploaded succesfully!
           content:
             text/plain:
               schema:
                 type: string
+        "403": # Unauthorized
+          description: Unauthorized
+          content:
+            text/plain:
+              schema:
+                type: string
+    delete:
+      summary: Delete all CVs in the input folder.
+      description: "Access level: administrator"
+      responses:
+        "200": # OK
+          description: All input CVs have been deleted succesfully!
+          content:
+            text/plain:
+              schema:
+                type: string
+        "403": # Unauthorized
+          description: Unauthorized
+          content:
+            text/plain:
+              schema:
+                type: string
+  /input_cvs/{cv_id}:
+    post: # No body!
+      summary: Start processing an input CV.
+      description: "Access level: publisher"
+      responses:
+        "202": # Accepted
+          description: Started
+          content:
+            text/plain:
+              schema:
+                type: string
+        "403": # Unauthorized
+          description: Unauthorized
+          content:
+            text/plain:
+              schema:
+                type: string
   /jobs/{job_id}:
-    get:
+    get: # Pass a body for the format!
       summary: Returns the job status for the requested job_id
       description: "Access level: publisher"
       responses:
-        "202": # status code
+        "202": # Accepted
           description: Running
+          content:
+            text/plain:
+              schema:
+                type: string
+        "200": # OK
+          description: Done
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "403": # Unauthorized
+          description: Unauthorized
+          content:
+            text/plain:
+              schema:
+                type: string
+        "422": # Invalid format
+          description: Invalid format!
           content:
             text/plain:
               schema:

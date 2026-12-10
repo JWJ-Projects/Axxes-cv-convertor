@@ -20,7 +20,13 @@ VALID_OUTPUT_FORMATS = ("pdf", "json")
 app = FastAPI()
 ctx = mp.get_context("spawn")
 jobs = {}
-dotenv.load_dotenv(PROJECT_ROOT / ".env") 
+dotenv.load_dotenv(PROJECT_ROOT / ".env")
+api_doc(
+    app, 
+    config_path=PROJECT_ROOT / "components" / "dashboard-server" / "open_api_spec.yaml", 
+    url_prefix='/api/doc', 
+    title='API doc'
+    ) 
 """Info:
 Set the following tokens in .env before using the api:
 - API_USER_TOKEN
@@ -98,15 +104,15 @@ def transform_cv(cv_id: str, request: Request):
 
 @app.get("/jobs/{job_id}")
 async def get_pipeline(job_id: str, request: Request):
-    print(jobs)
     headers = request.headers
+    if not authorize_request("publisher", headers):
+        return Response("The required access token was invalid or missing!", status_code=403)
     body = await request.body()
     body_obj = json.loads(str(body)[2:-1].strip().lower()) # Crude conversion from bytes object
     format = body_obj.get("format", "pdf")
     if format not in VALID_OUTPUT_FORMATS:
         return Response(f"The format {format} is not valid!", status_code=422)
-    if not authorize_request("publisher", headers):
-        return Response("The required access token was invalid or missing!", status_code=403)
+    
     process = jobs.get(job_id)
 
     if process is None:
