@@ -17,14 +17,14 @@ TOKEN_NAMES = {
     "administrator": "API_ADMINISTRATOR_TOKEN",
 }
 VALID_OUTPUT_FORMATS = ("pdf", "json")
-app = FastAPI()
+app = FastAPI(openapi_url=None)
 ctx = mp.get_context("spawn")
 jobs = {}
 dotenv.load_dotenv(PROJECT_ROOT / ".env")
 api_doc(
     app, 
     config_path=PROJECT_ROOT / "components" / "dashboard-server" / "open_api_spec.yaml", 
-    url_prefix='/api/doc', 
+    url_prefix='/doc', 
     title='API doc'
     ) 
 """Info:
@@ -78,6 +78,9 @@ def transform_cv(cv_id: str, request: Request):
         return Response("The required access token was invalid or missing!", status_code=403)
     job_id = str(uuid.uuid4())
     input_path = PROJECT_ROOT / "components" / "vlm_core_data_extraction" / "outputs" / cv_id
+    print(input_path)
+    if not os.path.exists(input_path):
+        return Response(f"The request CV ({input_path}) doesn't exist!", status_code=404)
     output_path = PROJECT_ROOT / "outputs" / job_id / cv_id
     started_event = ctx.Event()
     process = ctx.Process(

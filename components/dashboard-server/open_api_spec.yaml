@@ -5,7 +5,7 @@ info:
   version: 0.1.0
 
 servers:
-  - url: 127.0.0.1:53179
+  - url: http://127.0.0.1:8000
     description: Main fastapi endpoint
 
 paths:
@@ -58,6 +58,8 @@ paths:
           description: Started
         "403": # Unauthorized
           description: Unauthorized
+        "404": # Not found
+          description: Not found
   /jobs/{job_id}:
     get: # Pass a body for the format!
       summary: Returns the job status for the requested job_id
