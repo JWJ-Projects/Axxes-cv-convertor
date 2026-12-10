@@ -54,7 +54,7 @@ async def output_get_cvs(request: Request):
             "timestamps": timestamps
         }
         all_metadata.append(metadata)
-    return json.dumps(all_metadata)
+    return JSONResponse(all_metadata, status_code=200)
 
 
 @app.post("/input_cvs")
@@ -72,7 +72,7 @@ async def upload_cv(file: UploadFile, request: Request):
     return Response(f"{CV_INPUT_DIRECTORY / filename} has been uploaded succesfully", status_code=201)
 
 @app.post("/input_cvs/{cv_id}")
-def transform_cv(cv_id: str, request: Request):
+def transform_cv(cv_id: str, request: Request, extract: bool = False):
     headers = request.headers
     if not authorize_request("publisher", headers):
         return Response("The required access token was invalid or missing!", status_code=403)
@@ -81,39 +81,37 @@ def transform_cv(cv_id: str, request: Request):
     print(input_path)
     if not os.path.exists(input_path):
         return Response(f"The request CV ({input_path}) doesn't exist!", status_code=404)
-    output_path = PROJECT_ROOT / "outputs" / job_id / cv_id
+    output_path = PROJECT_ROOT / "outputs" / job_id / Path(cv_id).with_suffix(".json")
     started_event = ctx.Event()
     process = ctx.Process(
         target=run_pipeline,
         kwargs={
             "input_path": input_path,
             "output_path": output_path,
-            "event": started_event
+            "event": started_event,
+            "extract": extract
         }
     )
     process.start()
     
-    if not started_event.wait(timeout=5):
+    if not started_event.wait(timeout=10):
         if process.is_alive():
             process.terminate()
         process.join()
 
         return Response("Pipeline failed to start", status_code=503)
     jobs[job_id] = process
-    return Response(json.dumps({
+    return JSONResponse({
         "job_id": job_id,
         "status": "started",
         "pid": process.pid
-    }), status_code = 202)
+    }, status_code = 202)
 
 @app.get("/jobs/{job_id}")
-async def get_pipeline(job_id: str, request: Request):
+async def get_pipeline(job_id: str, request: Request, format: str = "pdf"):
     headers = request.headers
     if not authorize_request("publisher", headers):
         return Response("The required access token was invalid or missing!", status_code=403)
-    body = await request.body()
-    body_obj = json.loads(str(body)[2:-1].strip().lower()) # Crude conversion from bytes object
-    format = body_obj.get("format", "pdf")
     if format not in VALID_OUTPUT_FORMATS:
         return Response(f"The format {format} is not valid!", status_code=422)
     
@@ -134,18 +132,23 @@ async def get_pipeline(job_id: str, request: Request):
         return Response("Pipeline failed", status_code=500)
 
     path = (PROJECT_ROOT / "outputs" / job_id)
+    child_file = None
+    if not path.is_dir():
+        return Response(f"Result file missing: {path}", status_code=500)
     for file_candidate in os.listdir(path):
         suffix = Path(file_candidate).suffix
         if "." + format == suffix:
             child_file = path / file_candidate
             break
-    path = path / child_file
+    if child_file is None:
+        return Response(f"Result file missing: {path}", status_code=500)
+    path = child_file
     if not path.is_file():
         return Response(f"Result file missing: {path}", status_code=500)
 
     return FileResponse(
         path=path,
-        media_type="application/json"
+        media_type=f"application/{format}"
     )
 
 @app.delete("/input_cvs")
