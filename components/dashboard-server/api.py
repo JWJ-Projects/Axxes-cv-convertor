@@ -77,7 +77,7 @@ def transform_cv(cv_id: str, request: Request):
     if not authorize_request("publisher", headers):
         return Response("The required access token was invalid or missing!", status_code=403)
     job_id = str(uuid.uuid4())
-    input_path = PROJECT_ROOT / "components" / "vlm_core_data_extraction" / "outputs" / cv_id
+    input_path = CV_INPUT_DIRECTORY / cv_id
     print(input_path)
     if not os.path.exists(input_path):
         return Response(f"The request CV ({input_path}) doesn't exist!", status_code=404)
