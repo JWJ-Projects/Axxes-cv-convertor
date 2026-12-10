@@ -12,6 +12,7 @@ from reportlab.platypus import (
     PageBreak, PageTemplate, Paragraph, Spacer, Table, TableStyle,
 )
 from .schemas import CommercialCV, ReviewStatus
+from .cv_database import save_cv_metadata
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 ASSETS = Path(__file__).resolve().parent / "assets"
@@ -294,6 +295,7 @@ def generate_pdf(cv: CommercialCV, output_path: Path):
                   leftPadding=0, rightPadding=0, topPadding=0, bottomPadding=0)
     document.addPageTemplates(PageTemplate(id="Axxes", frames=[frame], onPage=draw_page))
     document.build(content)
+    save_cv_metadata(cv, output_path)
 
 def generate_pdf_file(input_path: Path, output_path: Path | None = None):
     if output_path is not None and input_path.resolve() == output_path.resolve():

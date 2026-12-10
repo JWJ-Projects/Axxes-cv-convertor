@@ -107,7 +107,8 @@ def run_pipeline(
         raw_cv = extract_pdf(input_path)
 
     # Initialisation is done, now notify fastapi
-    event.set()
+    if event is not None:
+        event.set()
     pdf_path = output_path.parent / pdf_filename(raw_cv.personal_information.name or "")
     if pdf_path.resolve() in protected_paths:
         raise ValueError("PDF output must not overwrite an input or raw extraction artifact")

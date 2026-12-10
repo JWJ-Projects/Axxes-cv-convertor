@@ -30,9 +30,32 @@ all options. Without `--extract`, a PDF path selects its cached extraction JSON.
 The combined output preserves personal information, education, languages,
 certificates, training, links and additional information alongside standardized
 skills/projects and an optional generated introduction. Unknown proficiency stays
-null and review metadata is retained. This is an intermediate CV contract, not a
-conversion to the output component's narrower `CommercialCV` schema; that mapping
-and final rendering remain separate.
+null and review metadata is retained. The pipeline converts these data to
+`CommercialCV` and generates a draft PDF beside the JSON output.
+
+## PDF metadata database
+
+After a successful render, the PDF generator publishes a copy in
+`components/cv_output_generation/output/` and saves its metadata in `db.sqlite`
+in that folder. This applies to the pipeline, background API jobs and the standalone
+PDF generator. Their original output files stay in their existing locations.
+
+The `Metadata` table has four columns: `file_path` (the published filename and
+primary key), `applicant_name`, `job_title` and `timestamps` (the generation time
+in UTC). Generating the same filename again updates that row and replaces the
+published PDF. The shared collection keeps the latest file for each filename;
+separate job folders retain their own results. Names alone do not distinguish
+different people with identical names. Existing PDFs are not indexed automatically.
+
+SQLite is included with Python; no additional database package or server is needed.
+Database connections are committed or rolled back and closed automatically.
+Values use SQL parameters, and concurrent publishers wait for each other.
+
+Generate a sample PDF and register its metadata without loading AI models:
+
+```bash
+pipenv run python main_handler.py --no-inference
+```
 
 ## CV transformation
 
@@ -60,7 +83,7 @@ Then it should be fixed.
 The API provides routes, allowing management of the input -and outputdata. 
 You can run it with the following command:
 ```
-pipenv run fastapi dev
+pipenv run python -m uvicorn api:app --app-dir components/dashboard-server --reload
 ```
 The following routes are available for the API:
 | verb   | route               | input            | output                                | authorization level |
@@ -77,8 +100,31 @@ If you want to use the POST route check here for information on uploading files 
 https://www.postman.com/postman/postman-answers/documentation/t38ia1u/upload-a-file-via-post-request?sideView=agentMode
 
 Don't forget to set the correct environment variables before using the API!
+Set `API_USER_TOKEN`, `API_PUBLISHER_TOKEN` and `API_ADMINISTRATOR_TOKEN` in `.env`
+(see `.env.example`). Send the corresponding token in an HTTP header with that exact
+name. Missing or incorrect tokens return 403. The API documentation is at
+`http://127.0.0.1:8000/docs`.
+
+For example, list the published CVs in PowerShell:
+
+```powershell
+$headers = @{ API_USER_TOKEN = "your-user-token" }
+$cvs = Invoke-RestMethod http://127.0.0.1:8000/output_cvs -Headers $headers
+$cvs
+Invoke-WebRequest "http://127.0.0.1:8000/output_cvs/$($cvs[0].file_path)" -Headers $headers -OutFile downloaded_cv.pdf
+```
+
+An empty collection returns `[]`. Despite its parameter name, `/output_cvs/{cv_id}`
+takes the published PDF filename, not a numeric ID. It does not serve the database.
+`DELETE /output_cvs` removes the published PDFs and their metadata, while preserving
+the SQLite file and original pipeline/job results. Input deletion removes PDFs only.
+
+The processing endpoint currently expects previously extracted RawCV JSON in
+`components/vlm_core_data_extraction/outputs/`. Uploading a PDF alone does not
+create that extraction. Its filename, including any dots before `.pdf`, selects
+the corresponding cached JSON.
 
 #### GET /jobs/{job_id} 
-Remember that **both** a job_id (as query) and a format (as body) need to be passed to the **jobs** endpoint.<br>
-Example body: `{"format": "json"}`<br>
-Example url: `http://127.0.0.1:8000/jobs/c44cec51-fee9-4504-9c4b-34f36b517741`<br>
+Pass the job ID in the URL. The format defaults to PDF; use `?format=json` for
+the JSON result. The existing JSON body `{"format": "json"}` is also supported.
+Running jobs return 202; completed jobs return the requested file.
