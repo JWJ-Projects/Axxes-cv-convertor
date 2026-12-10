@@ -1,0 +1,46 @@
+﻿openapi: 3.0.4
+info:
+  title: API
+  description: Main tool to operate the Axxes CV convertor
+  version: 0.1.0
+
+servers:
+  - url: 127.0.0.1:53179
+    description: Main fastapi endpoint
+
+paths:
+  /output_cvs:
+    get:
+      summary: Returns metadata of all finished CVs.
+      description: "Access level: user"
+      responses:
+        "200": # status code
+          description: A JSON array with output cv metadata
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+  /input_cvs:
+    post:
+      summary: Upload an input CV.
+      description: "Access level: publisher"
+      responses:
+        "201": # status code
+          description: The file has been uploaded succesfully!
+          content:
+            text/plain:
+              schema:
+                type: string
+  /jobs/{job_id}:
+    get:
+      summary: Returns the job status for the requested job_id
+      description: "Access level: publisher"
+      responses:
+        "202": # status code
+          description: Running
+          content:
+            text/plain:
+              schema:
+                type: string
