@@ -77,7 +77,14 @@ https://www.postman.com/postman/postman-answers/documentation/t38ia1u/upload-a-f
 
 Don't forget to set the correct environment variables before using the API!
 
-#### GET /jobs/{job_id} 
+#### GET /jobs/{job_id}
+##### Get the status of a job, returning the result file in case it has completed
 Remember that **both** a job_id (as query) and a format (as body) need to be passed to the **jobs** endpoint.<br>
 Example body: `{"format": "json"}`<br>
 Example url: `http://127.0.0.1:8000/jobs/c44cec51-fee9-4504-9c4b-34f36b517741`<br>
+
+#### POST /input_cvs/{cv_id}
+##### Start the processing of a CV
+The extraction is **disabled by default** pass `?extract=true` in the url to enable it. <br>
+Do NOT provide a body. <br>
+Example url: `http://127.0.0.1:8000/input_cvs/Joppe_Iemants_CV.pdf?extract=false`<br>
