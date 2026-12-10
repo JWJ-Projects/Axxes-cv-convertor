@@ -22,12 +22,9 @@ paths:
                 type: array
                 items:
                   type: string
+                  example: {"file_path": "8f1eeb27-7d3c-4c74-9d17-097d26dc1d0d", "applicant_name": "Joppe Iemants", "job_title": "AI Engineer", "timestamps": "2026-12-07T16:23:31Z"}
         "403": # Unauthorized
           description: Unauthorized
-          content:
-            text/plain:
-              schema:
-                type: string
   /input_cvs:
     post:
       summary: Upload an input CV.
@@ -35,32 +32,16 @@ paths:
       responses:
         "201": # Created
           description: The file has been uploaded succesfully!
-          content:
-            text/plain:
-              schema:
-                type: string
         "403": # Unauthorized
           description: Unauthorized
-          content:
-            text/plain:
-              schema:
-                type: string
     delete:
       summary: Delete all CVs in the input folder.
       description: "Access level: administrator"
       responses:
         "200": # OK
           description: All input CVs have been deleted succesfully!
-          content:
-            text/plain:
-              schema:
-                type: string
         "403": # Unauthorized
           description: Unauthorized
-          content:
-            text/plain:
-              schema:
-                type: string
   /input_cvs/{cv_id}:
     post: # No body!
       summary: Start processing an input CV.
@@ -68,16 +49,8 @@ paths:
       responses:
         "202": # Accepted
           description: Started
-          content:
-            text/plain:
-              schema:
-                type: string
         "403": # Unauthorized
           description: Unauthorized
-          content:
-            text/plain:
-              schema:
-                type: string
   /jobs/{job_id}:
     get: # Pass a body for the format!
       summary: Returns the job status for the requested job_id
@@ -85,26 +58,10 @@ paths:
       responses:
         "202": # Accepted
           description: Running
-          content:
-            text/plain:
-              schema:
-                type: string
         "200": # OK
-          description: Done
-          content:
-            application/pdf:
-              schema:
-                type: string
-                format: binary
+          description: Returns the actual output file
+
         "403": # Unauthorized
           description: Unauthorized
-          content:
-            text/plain:
-              schema:
-                type: string
         "422": # Invalid format
           description: Invalid format!
-          content:
-            text/plain:
-              schema:
-                type: string
