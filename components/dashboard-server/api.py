@@ -7,10 +7,12 @@ import multiprocessing as mp
 import uuid
 import time, os, sqlite3, json, dotenv, hmac
 from main_handler import run_pipeline
+from components.cv_output_generation.cv_database import initialise_database
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 CV_INPUT_DIRECTORY = PROJECT_ROOT / "components" / "vlm_core_data_extraction" / "assets" / "original_cvs"
 CV_OUTPUT_DIRECTORY = PROJECT_ROOT / "components" / "cv_output_generation" / "output"
 DB_PATH = CV_OUTPUT_DIRECTORY / "db.sqlite"
+initialise_database()
 TOKEN_NAMES = {
     "user": "API_USER_TOKEN",
     "publisher": "API_PUBLISHER_TOKEN",
@@ -175,8 +177,9 @@ def read_db(query):
     connection = sqlite3.connect(DB_PATH)
     cursor = connection.cursor()
     response = cursor.execute(query)
+    output = response.fetchall()
     connection.close()
-    return response.fetchall()
+    return output
 
 def authorize_request(level: str, headers: dict) -> bool:
     name = TOKEN_NAMES.get(level.lower().strip())
