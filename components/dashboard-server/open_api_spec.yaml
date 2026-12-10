@@ -117,6 +117,19 @@ paths:
       responses:
         "202": # Accepted
           description: Started
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    - job_id:
+                      type: string
+                    - status:
+                      type: string
+                    - pid:
+                      type: integer
         "403": # Unauthorized
           description: Unauthorized
         "404": # Not found
