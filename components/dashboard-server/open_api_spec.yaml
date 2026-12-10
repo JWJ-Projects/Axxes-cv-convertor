@@ -12,6 +12,12 @@ paths:
   /output_cvs:
     get:
       summary: Returns metadata of all finished CVs.
+      parameters:
+        - in: header
+          name: API_USER_TOKEN
+          schema:
+            type: string
+          required: true
       description: "Access level: user"
       responses:
         "200": # OK
@@ -25,9 +31,28 @@ paths:
                   example: {"file_path": "8f1eeb27-7d3c-4c74-9d17-097d26dc1d0d", "applicant_name": "Joppe Iemants", "job_title": "AI Engineer", "timestamps": "2026-12-07T16:23:31Z"}
         "403": # Unauthorized
           description: Unauthorized
+    delete:
+      summary: Delete all CVs in the output folder
+      parameters:
+        - in: header
+          name: API_ADMINISTRATOR_TOKEN
+          schema:
+            type: string
+          required: true
+      responses:
+        "200": # OK
+          description: OK
+        "403": # Unauthorized
+          description: Unauthorized
   /input_cvs:
     post:
       summary: Upload an input CV.
+      parameters:
+        - in: header
+          name: API_PUBLISHER_TOKEN
+          schema:
+            type: string
+          required: true
       description: "Access level: publisher"
       responses:
         "201": # Created
@@ -36,6 +61,12 @@ paths:
           description: Unauthorized
     delete:
       summary: Delete all CVs in the input folder.
+      parameters:
+        - in: header
+          name: API_ADMINISTRATOR_TOKEN
+          schema:
+            type: string
+          required: true
       description: "Access level: administrator"
       responses:
         "200": # OK
@@ -52,6 +83,11 @@ paths:
             type: string
           required: true
           description: Filename of the input CV that needs to be processed
+        - in: header
+          name: API_PUBLISHER_TOKEN
+          schema:
+            type: string
+          required: true
       description: "Access level: publisher"
       responses:
         "202": # Accepted
@@ -63,6 +99,12 @@ paths:
   /jobs/{job_id}:
     get: # Pass a body for the format!
       summary: Returns the job status for the requested job_id
+      parameters:
+        - in: header
+          name: API_PUBLISHER_TOKEN
+          schema:
+            type: string
+          required: true
       description: "Access level: publisher"
       responses:
         "202": # Accepted
