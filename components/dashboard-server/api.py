@@ -44,7 +44,7 @@ async def output_get_cvs(request: Request):
     all_metadata = []
     query = "SELECT * FROM Metadata"
     try:
-        response = read_db(query)
+        response = access_db(query)
     except Exception:
         return Response("Connection with the database has failed!", status_code=500)
     for cv in response:
@@ -166,19 +166,29 @@ def delete_input_cvs(request: Request):
 @app.delete("/output_cvs")
 def delete_output_cvs(request: Request):
     headers = request.headers
+    query = "DELETE FROM Metadata"
     if not authorize_request("administrator", headers):
         return Response("The required access token was invalid or missing!", status_code=403)
-    amount_of_files = len(os.listdir(CV_OUTPUT_DIRECTORY))
-    for file in os.listdir(CV_OUTPUT_DIRECTORY):
-        os.remove(CV_OUTPUT_DIRECTORY / file)
+    try:
+        amount_of_files = 0
+        for file in os.listdir(CV_OUTPUT_DIRECTORY):
+            if Path(file).suffix == ".pdf":
+                os.remove(CV_OUTPUT_DIRECTORY / file)
+                amount_of_files += 1
+        access_db(query)
+    except Exception:
+        return Response("Deletion failed!", status_code=500)
     return Response(f"{amount_of_files} have succesfully been deleted", status_code=200)
 
-def read_db(query):
+def access_db(query):
     connection = sqlite3.connect(DB_PATH)
-    cursor = connection.cursor()
-    response = cursor.execute(query)
-    output = response.fetchall()
-    connection.close()
+    try:
+        cursor = connection.cursor()
+        response = cursor.execute(query)
+        output = response.fetchall()
+        connection.commit()
+    finally:
+        connection.close()
     return output
 
 def authorize_request(level: str, headers: dict) -> bool:

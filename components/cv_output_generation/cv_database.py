@@ -10,6 +10,7 @@ OUTPUT_DIRECTORY = Path(__file__).resolve().parent / "output"
 DB_PATH = OUTPUT_DIRECTORY / "db.sqlite"
 
 def initialise_database():
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(DB_PATH, timeout=30)
     connection.execute("""
         CREATE TABLE IF NOT EXISTS Metadata (
