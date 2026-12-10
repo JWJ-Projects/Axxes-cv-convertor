@@ -115,6 +115,11 @@ paths:
           schema:
             type: string
           required: true
+        - in: path
+          name: job_id
+          schema:
+            type: string
+          required: true
       description: "Access level: publisher"
       responses:
         "202": # Accepted
