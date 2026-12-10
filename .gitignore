@@ -4,3 +4,4 @@ Pipfile.lock*
 components/llm_core_data_transformation/decide_proficiency_finetuned_stage1/*
 /models/
 /outputs/
+/components/cv_output_generation/output/

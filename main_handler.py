@@ -100,7 +100,8 @@ def run_pipeline(
         raise ValueError(f"Adapter directory does not exist: {adapter}")
 
     # Initialisation is done, now notify fastapi
-    event.set()
+    if event is not None:
+        event.set()
     if not extract:
         source = cached_path if input_path.suffix.lower() == ".pdf" else input_path
         raw_cv = RawCV.model_validate_json(source.read_text(encoding="utf-8"))
@@ -109,7 +110,6 @@ def run_pipeline(
             raise FileNotFoundError(input_path)
         raw_cv = extract_pdf(input_path)
 
-    
     pdf_path = output_path.parent / pdf_filename(raw_cv.personal_information.name or "")
     if pdf_path.resolve() in protected_paths:
         raise ValueError("PDF output must not overwrite an input or raw extraction artifact")
