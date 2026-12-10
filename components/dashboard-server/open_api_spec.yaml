@@ -45,6 +45,13 @@ paths:
   /input_cvs/{cv_id}:
     post: # No body!
       summary: Start processing an input CV.
+      parameters:
+        - in: path
+          name: cv_id
+          schema:
+            type: string
+          required: true
+          description: Filename of the input CV that needs to be processed
       description: "Access level: publisher"
       responses:
         "202": # Accepted

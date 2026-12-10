@@ -76,14 +76,15 @@ def transform_cv(cv_id: str, request: Request):
     headers = request.headers
     if not authorize_request("publisher", headers):
         return Response("The required access token was invalid or missing!", status_code=403)
-    cv_id = cv_id.split(".")[0]
     job_id = str(uuid.uuid4())
+    input_path = PROJECT_ROOT / "components" / "vlm_core_data_extraction" / "outputs" / cv_id
+    output_path = PROJECT_ROOT / "outputs" / job_id / cv_id
     started_event = ctx.Event()
     process = ctx.Process(
         target=run_pipeline,
         kwargs={
-            "input_path": PROJECT_ROOT / r"components\vlm_core_data_extraction\outputs" / (cv_id + ".json"),
-            "output_path": PROJECT_ROOT / "outputs" / job_id / (cv_id + ".json"),
+            "input_path": input_path,
+            "output_path": output_path,
             "event": started_event
         }
     )
