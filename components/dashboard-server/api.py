@@ -1,5 +1,6 @@
 # from lastcomponent import get_output_data
 from fastapi import FastAPI, UploadFile, Request
+from swagger_ui import api_doc
 from fastapi.responses import Response, FileResponse, JSONResponse
 from pathlib import Path
 import multiprocessing as mp
@@ -49,15 +50,6 @@ async def output_get_cvs(request: Request):
         all_metadata.append(metadata)
     return json.dumps(all_metadata)
 
-@app.get("/output_cvs/{cv_id}") # FULL DOCUMENT
-def get_output_cv_by_id(cv_id: str, request: Request):
-    headers = request.headers
-    if not authorize_request("user", headers):
-        return Response("The required access token was invalid or missing!", status_code=403)
-    path = CV_OUTPUT_DIRECTORY / cv_id
-    if not os.path.exists(path):
-        return Response("The requested file doesn't exist!", status_code=404)
-    return FileResponse(path, status_code=200)
 
 @app.post("/input_cvs")
 async def upload_cv(file: UploadFile, request: Request):

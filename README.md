@@ -66,7 +66,6 @@ The following routes are available for the API:
 | verb   | route               | input            | output                                | authorization level |
 |--------|---------------------|------------------|---------------------------------------|---------------------|
 | GET    | /output_cvs         | /                | json response with output cv metadata | user                |
-| GET    | /output_cvs/{cv_id} | cv_id            | single output cv (actual file)        | user                |
 | GET    | /jobs/{job_id}      | job_id, format   | status of requested job               | publisher           |
 | POST   | /input_cvs/{cv_id}  | cv_id            | / (starts processing the requested cv)| publisher           |
 | POST   | /input_cvs          | cv (actual file) | /                                     | publisher           |
