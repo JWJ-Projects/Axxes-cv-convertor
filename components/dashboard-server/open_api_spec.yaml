@@ -57,15 +57,16 @@ paths:
     post:
       summary: Upload an input CV.
       requestBody:
+        required: true
         content:
           multipart/form-data:
             schema:
               type: object
+              required: [file]
               properties:
                 file:
                   type: string
                   format: binary
-                required: true
       parameters:
         - in: header
           name: API_PUBLISHER_TOKEN
@@ -120,22 +121,20 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  type: object
-                  properties:
-                    - job_id:
-                      type: string
-                    - status:
-                      type: string
-                    - pid:
-                      type: integer
+                type: object
+                properties:
+                  job_id:
+                    type: string
+                  status:
+                    type: string
+                  pid:
+                    type: integer
         "403": # Unauthorized
           description: Unauthorized
         "404": # Not found
           description: Not found
   /jobs/{job_id}:
-    get: # Pass a body for the format!
+    get:
       summary: Returns the job status for the requested job_id
       parameters:
         - in: header
