@@ -27,7 +27,16 @@ paths:
               schema:
                 type: array
                 items:
-                  type: string
+                  type: object
+                  properties:
+                    file_path:
+                      type: string
+                    applicant_name:
+                      type: string
+                    job_title:
+                      type: string
+                    timestamps:
+                      type: string
                   example: {"file_path": "8f1eeb27-7d3c-4c74-9d17-097d26dc1d0d", "applicant_name": "Joppe Iemants", "job_title": "AI Engineer", "timestamps": "2026-12-07T16:23:31Z"}
         "403": # Unauthorized
           description: Unauthorized
