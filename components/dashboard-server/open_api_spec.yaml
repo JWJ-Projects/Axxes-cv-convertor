@@ -47,6 +47,16 @@ paths:
   /input_cvs:
     post:
       summary: Upload an input CV.
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+                required: true
       parameters:
         - in: header
           name: API_PUBLISHER_TOKEN
