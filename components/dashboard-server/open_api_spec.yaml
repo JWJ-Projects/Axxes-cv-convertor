@@ -5,7 +5,7 @@ info:
   version: 0.1.0
 
 servers:
-  - url: http://127.0.0.1:8000
+  - url: /
     description: Main fastapi endpoint
 
 paths:
@@ -58,7 +58,7 @@ paths:
       summary: Return all input CVs.
       parameters:
           - in: header
-            name: API_PUBLISHER_TOKEN
+            name: API_USER_TOKEN
             schema:
               type: string
             required: true
