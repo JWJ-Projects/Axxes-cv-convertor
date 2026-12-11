@@ -5,13 +5,14 @@ from fastapi.responses import Response, FileResponse, JSONResponse
 from pathlib import Path
 import multiprocessing as mp
 import uuid
-import time, os, sqlite3, json, dotenv, hmac, re
+import time, os, sqlite3, json, dotenv, hmac
 from main_handler import run_pipeline
 from components.cv_output_generation.cv_database import initialise_database
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 CV_INPUT_DIRECTORY = PROJECT_ROOT / "components" / "vlm_core_data_extraction" / "assets" / "original_cvs"
 CV_OUTPUT_DIRECTORY = PROJECT_ROOT / "components" / "cv_output_generation" / "output"
 DB_PATH = CV_OUTPUT_DIRECTORY / "db.sqlite"
+MAX_UPLOAD_SIZE = 100 * 1000 # 100 kB
 initialise_database()
 TOKEN_NAMES = {
     "user": "API_USER_TOKEN",
@@ -69,6 +70,8 @@ def get_input_cvs(request: Request):
 @app.post("/input_cvs")
 async def upload_cv(file: UploadFile, request: Request):
     headers = request.headers
+    if file.size > MAX_UPLOAD_SIZE:
+        return Response(f"The uploaded file exceeds the maximum of {MAX_UPLOAD_SIZE / 1000} kB", status_code=413)
     if not authorize_request("publisher", headers):
         return Response("The required access token was invalid or missing!", status_code=403)
     filename = str(time.time_ns()) + ".pdf"

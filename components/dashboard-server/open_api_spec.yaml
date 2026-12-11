@@ -98,6 +98,8 @@ paths:
           description: The file has been uploaded succesfully!
         "403": # Unauthorized
           description: Unauthorized
+        "413":
+          description: "Content Too Large: The uploaded file exceeds the maximum"
     delete:
       summary: Delete all CVs in the input folder.
       parameters:
