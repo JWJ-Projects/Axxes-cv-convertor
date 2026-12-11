@@ -2,7 +2,7 @@
 info:
   title: API
   description: Main tool to operate the Axxes CV convertor
-  version: 0.1.0
+  version: 0.2.0
 
 servers:
   - url: /
