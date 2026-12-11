@@ -8,7 +8,9 @@ from pydantic import Field
 
 from components.cv_output_generation.cv_data_converter import convert_to_commercial_cv
 from components.cv_output_generation.pdf_generator import generate_pdf, pdf_filename
-
+from components.cv_output_generation.schemas import (
+       PersonalInformation as CommercialPersonalInformation,
+   )
 from components.vlm_core_data_extraction.schemas import (
     RawCV, PersonalInformation, Education, Certificate, Language, Training, Weblink,
 )
@@ -109,8 +111,8 @@ def run_pipeline(
         if not input_path.is_file():
             raise FileNotFoundError(input_path)
         raw_cv = extract_pdf(input_path)
-
-    pdf_path = output_path.parent / pdf_filename(raw_cv.personal_information.name or "")
+    CommercialPersonalInformation.model_validate(raw_cv.personal_information.model_dump())
+    pdf_path = output_path.parent / pdf_filename(raw_cv.personal_information.name)
     if pdf_path.resolve() in protected_paths:
         raise ValueError("PDF output must not overwrite an input or raw extraction artifact")
 
