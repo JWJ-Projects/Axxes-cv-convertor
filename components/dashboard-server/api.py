@@ -1,25 +1,34 @@
 # from lastcomponent import get_output_data
 from fastapi import FastAPI, UploadFile, Request
+from swagger_ui import api_doc
 from fastapi.responses import Response, FileResponse, JSONResponse
 from pathlib import Path
 import multiprocessing as mp
 import uuid
 import time, os, sqlite3, json, dotenv, hmac
 from main_handler import run_pipeline
+from components.cv_output_generation.cv_database import initialise_database
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 CV_INPUT_DIRECTORY = PROJECT_ROOT / "components" / "vlm_core_data_extraction" / "assets" / "original_cvs"
 CV_OUTPUT_DIRECTORY = PROJECT_ROOT / "components" / "cv_output_generation" / "output"
 DB_PATH = CV_OUTPUT_DIRECTORY / "db.sqlite"
+initialise_database()
 TOKEN_NAMES = {
     "user": "API_USER_TOKEN",
     "publisher": "API_PUBLISHER_TOKEN",
     "administrator": "API_ADMINISTRATOR_TOKEN",
 }
 VALID_OUTPUT_FORMATS = ("pdf", "json")
-app = FastAPI()
+app = FastAPI(openapi_url=None)
 ctx = mp.get_context("spawn")
 jobs = {}
-dotenv.load_dotenv(PROJECT_ROOT / ".env") 
+dotenv.load_dotenv(PROJECT_ROOT / ".env")
+api_doc(
+    app, 
+    config_path=PROJECT_ROOT / "components" / "dashboard-server" / "open_api_spec.yaml", 
+    url_prefix='/doc', 
+    title='API doc'
+    ) 
 """Info:
 Set the following tokens in .env before using the api:
 - API_USER_TOKEN
@@ -35,7 +44,7 @@ async def output_get_cvs(request: Request):
     all_metadata = []
     query = "SELECT * FROM Metadata"
     try:
-        response = read_db(query)
+        response = access_db(query)
     except Exception:
         return Response("Connection with the database has failed!", status_code=500)
     for cv in response:
@@ -47,17 +56,8 @@ async def output_get_cvs(request: Request):
             "timestamps": timestamps
         }
         all_metadata.append(metadata)
-    return json.dumps(all_metadata)
+    return JSONResponse(all_metadata, status_code=200)
 
-@app.get("/output_cvs/{cv_id}") # FULL DOCUMENT
-def get_output_cv_by_id(cv_id: str, request: Request):
-    headers = request.headers
-    if not authorize_request("user", headers):
-        return Response("The required access token was invalid or missing!", status_code=403)
-    path = CV_OUTPUT_DIRECTORY / cv_id
-    if not os.path.exists(path):
-        return Response("The requested file doesn't exist!", status_code=404)
-    return FileResponse(path, status_code=200)
 
 @app.post("/input_cvs")
 async def upload_cv(file: UploadFile, request: Request):
@@ -74,47 +74,49 @@ async def upload_cv(file: UploadFile, request: Request):
     return Response(f"{CV_INPUT_DIRECTORY / filename} has been uploaded succesfully", status_code=201)
 
 @app.post("/input_cvs/{cv_id}")
-def transform_cv(cv_id: str, request: Request):
+def transform_cv(cv_id: str, request: Request, extract: bool = False):
     headers = request.headers
     if not authorize_request("publisher", headers):
         return Response("The required access token was invalid or missing!", status_code=403)
-    cv_id = cv_id.split(".")[0]
     job_id = str(uuid.uuid4())
+    input_path = CV_INPUT_DIRECTORY / cv_id
+    print(input_path)
+    if not os.path.exists(input_path):
+        return Response(f"The request CV ({input_path}) doesn't exist!", status_code=404)
+    output_path = PROJECT_ROOT / "outputs" / job_id / Path(cv_id).with_suffix(".json")
     started_event = ctx.Event()
     process = ctx.Process(
         target=run_pipeline,
         kwargs={
-            "input_path": PROJECT_ROOT / r"components\vlm_core_data_extraction\outputs" / (cv_id + ".json"),
-            "output_path": PROJECT_ROOT / "outputs" / job_id / (cv_id + ".json"),
-            "event": started_event
+            "input_path": input_path,
+            "output_path": output_path,
+            "event": started_event,
+            "extract": extract
         }
     )
     process.start()
     
-    if not started_event.wait(timeout=5):
+    if not started_event.wait(timeout=10):
         if process.is_alive():
             process.terminate()
         process.join()
 
         return Response("Pipeline failed to start", status_code=503)
     jobs[job_id] = process
-    return Response(json.dumps({
+    return JSONResponse({
         "job_id": job_id,
         "status": "started",
         "pid": process.pid
-    }), status_code = 202)
+    }, status_code = 202)
 
 @app.get("/jobs/{job_id}")
-async def get_pipeline(job_id: str, request: Request):
-    print(jobs)
+async def get_pipeline(job_id: str, request: Request, format: str = "pdf"):
     headers = request.headers
-    body = await request.body()
-    body_obj = json.loads(str(body)[2:-1].strip().lower()) # Crude conversion from bytes object
-    format = body_obj.get("format", "pdf")
-    if format not in VALID_OUTPUT_FORMATS:
-        return Response(f"The format {format} is not valid!", status_code=422)
     if not authorize_request("publisher", headers):
         return Response("The required access token was invalid or missing!", status_code=403)
+    if format not in VALID_OUTPUT_FORMATS:
+        return Response(f"The format {format} is not valid!", status_code=422)
+    
     process = jobs.get(job_id)
 
     if process is None:
@@ -132,18 +134,23 @@ async def get_pipeline(job_id: str, request: Request):
         return Response("Pipeline failed", status_code=500)
 
     path = (PROJECT_ROOT / "outputs" / job_id)
+    child_file = None
+    if not path.is_dir():
+        return Response(f"Result file missing: {path}", status_code=500)
     for file_candidate in os.listdir(path):
         suffix = Path(file_candidate).suffix
         if "." + format == suffix:
             child_file = path / file_candidate
             break
-    path = path / child_file
+    if child_file is None:
+        return Response(f"Result file missing: {path}", status_code=500)
+    path = child_file
     if not path.is_file():
         return Response(f"Result file missing: {path}", status_code=500)
 
     return FileResponse(
         path=path,
-        media_type="application/json"
+        media_type=f"application/{format}"
     )
 
 @app.delete("/input_cvs")
@@ -159,19 +166,30 @@ def delete_input_cvs(request: Request):
 @app.delete("/output_cvs")
 def delete_output_cvs(request: Request):
     headers = request.headers
+    query = "DELETE FROM Metadata"
     if not authorize_request("administrator", headers):
         return Response("The required access token was invalid or missing!", status_code=403)
-    amount_of_files = len(os.listdir(CV_OUTPUT_DIRECTORY))
-    for file in os.listdir(CV_OUTPUT_DIRECTORY):
-        os.remove(CV_OUTPUT_DIRECTORY / file)
+    try:
+        amount_of_files = 0
+        for file in os.listdir(CV_OUTPUT_DIRECTORY):
+            if Path(file).suffix == ".pdf":
+                os.remove(CV_OUTPUT_DIRECTORY / file)
+                amount_of_files += 1
+        access_db(query)
+    except Exception:
+        return Response("Deletion failed!", status_code=500)
     return Response(f"{amount_of_files} have succesfully been deleted", status_code=200)
 
-def read_db(query):
+def access_db(query):
     connection = sqlite3.connect(DB_PATH)
-    cursor = connection.cursor()
-    response = cursor.execute(query)
-    connection.close()
-    return response.fetchall()
+    try:
+        cursor = connection.cursor()
+        response = cursor.execute(query)
+        output = response.fetchall()
+        connection.commit()
+    finally:
+        connection.close()
+    return output
 
 def authorize_request(level: str, headers: dict) -> bool:
     name = TOKEN_NAMES.get(level.lower().strip())

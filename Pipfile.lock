@@ -1,7 +1,7 @@
 {
     "_meta": {
         "hash": {
-            "sha256": "91a5b2a9d2a11532b2378c19c79c488975697269198f0bd44186ea7ac3a2dc15"
+            "sha256": "3eb0bacb2f40633cecf6cfa50d1b54c7ebf39edc9dff72dea1ed909bfe5538a6"
         },
         "pipfile-spec": 6,
         "requires": {
@@ -2619,6 +2619,14 @@
             ],
             "markers": "python_version >= '3.11'",
             "version": "==1.10.0"
+        },
+        "swagger-ui-py": {
+            "hashes": [
+                "sha256:3a6b14952d5714bdfce66d7de405e80cbe9e311d7aed4ef6c190e006d1dbb545"
+            ],
+            "index": "pypi",
+            "markers": "python_full_version >= '3.0.0'",
+            "version": "==25.7.1"
         },
         "sympy": {
             "hashes": [

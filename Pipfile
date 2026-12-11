@@ -26,6 +26,7 @@ python-dotenv = "*"
 fastapi = {extras = ["standard"], version = "*"}
 uvicorn = "*"
 scipy = "*"
+swagger-ui-py = "*"
 
 [dev-packages]
 pytest = "*"

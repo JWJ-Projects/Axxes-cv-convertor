@@ -9,6 +9,19 @@ from .schemas import CommercialCV
 OUTPUT_DIRECTORY = Path(__file__).resolve().parent / "output"
 DB_PATH = OUTPUT_DIRECTORY / "db.sqlite"
 
+def initialise_database():
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    connection = sqlite3.connect(DB_PATH, timeout=30)
+    connection.execute("""
+        CREATE TABLE IF NOT EXISTS Metadata (
+            file_path TEXT PRIMARY KEY,
+            applicant_name TEXT NOT NULL,
+            job_title TEXT NOT NULL,
+            timestamps TEXT NOT NULL
+        )
+    """)
+    connection.close()
+    return
 
 def save_cv_metadata(cv: CommercialCV, pdf_path: Path):
     pdf_path = Path(pdf_path)
