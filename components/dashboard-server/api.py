@@ -5,7 +5,7 @@ from fastapi.responses import Response, FileResponse, JSONResponse
 from pathlib import Path
 import multiprocessing as mp
 import uuid
-import time, os, sqlite3, json, dotenv, hmac
+import time, os, sqlite3, json, dotenv, hmac, PyPDF2
 from main_handler import run_pipeline
 from components.cv_output_generation.cv_database import initialise_database
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -14,6 +14,7 @@ CV_OUTPUT_DIRECTORY = PROJECT_ROOT / "components" / "cv_output_generation" / "ou
 DB_PATH = CV_OUTPUT_DIRECTORY / "db.sqlite"
 MAX_UPLOAD_SIZE = 100 * 1000 # 100 kB
 MAX_RUNNING_PROCESSES = 0 # Measured BEFORE starting a new process
+MAX_UPLOAD_PAGE_NUM = 3
 initialise_database()
 TOKEN_NAMES = {
     "user": "API_USER_TOKEN",
@@ -73,6 +74,10 @@ async def upload_cv(file: UploadFile, request: Request):
     headers = request.headers
     if file.size > MAX_UPLOAD_SIZE:
         return Response(f"The uploaded file exceeds the maximum of {MAX_UPLOAD_SIZE / 1000} kB", status_code=413)
+    readpdf = PyPDF2.PdfReader(file.file)
+    totalpages = len(readpdf.pages)
+    if totalpages > MAX_UPLOAD_PAGE_NUM:
+        return Response(f"The uploaded file exceeds the maximum of {MAX_UPLOAD_PAGE_NUM} pages", status_code=413)
     if not authorize_request("publisher", headers):
         return Response("The required access token was invalid or missing!", status_code=403)
     filename = str(time.time_ns()) + ".pdf"
