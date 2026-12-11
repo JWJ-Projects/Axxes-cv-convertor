@@ -5,7 +5,7 @@ from fastapi.responses import Response, FileResponse, JSONResponse
 from pathlib import Path
 import multiprocessing as mp
 import uuid
-import time, os, sqlite3, json, dotenv, hmac
+import time, os, sqlite3, json, dotenv, hmac, re
 from main_handler import run_pipeline
 from components.cv_output_generation.cv_database import initialise_database
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -87,7 +87,8 @@ def transform_cv(cv_id: str, request: Request, extract: bool = False):
         return Response("The required access token was invalid or missing!", status_code=403)
     job_id = str(uuid.uuid4())
     input_path = CV_INPUT_DIRECTORY / cv_id
-    print(input_path)
+    if input_path.parent != CV_INPUT_DIRECTORY:
+        return Response("Passed cv_id must be the plain filename only! No separators or absolute paths", status_code=422)
     if not os.path.exists(input_path):
         return Response(f"The request CV ({input_path}) doesn't exist!", status_code=404)
     output_path = PROJECT_ROOT / "outputs" / job_id / Path(cv_id).with_suffix(".json")

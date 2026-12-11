@@ -152,6 +152,8 @@ paths:
           description: Unauthorized
         "404": # Not found
           description: Not found
+        "422":
+          description: "Unprocessible entity: Passed cv_id must be the plain filename only! No separators or absolute paths"
   /jobs/{job_id}:
     get:
       summary: Returns the job status for the requested job_id
