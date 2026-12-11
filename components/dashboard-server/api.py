@@ -13,6 +13,7 @@ CV_INPUT_DIRECTORY = PROJECT_ROOT / "components" / "vlm_core_data_extraction" / 
 CV_OUTPUT_DIRECTORY = PROJECT_ROOT / "components" / "cv_output_generation" / "output"
 DB_PATH = CV_OUTPUT_DIRECTORY / "db.sqlite"
 MAX_UPLOAD_SIZE = 100 * 1000 # 100 kB
+MAX_RUNNING_PROCESSES = 0 # Measured BEFORE starting a new process
 initialise_database()
 TOKEN_NAMES = {
     "user": "API_USER_TOKEN",
@@ -88,6 +89,12 @@ def transform_cv(cv_id: str, request: Request, extract: bool = False):
     headers = request.headers
     if not authorize_request("publisher", headers):
         return Response("The required access token was invalid or missing!", status_code=403)
+    number_of_existing_processes = 0
+    for existing_process in jobs.values():
+        if existing_process.is_alive():
+            number_of_existing_processes += 1
+    if number_of_existing_processes > MAX_RUNNING_PROCESSES:
+        return Response(f"{number_of_existing_processes} are already running! Wait for them to finish first", status_code=429)
     job_id = str(uuid.uuid4())
     input_path = CV_INPUT_DIRECTORY / cv_id
     if input_path.parent != CV_INPUT_DIRECTORY:

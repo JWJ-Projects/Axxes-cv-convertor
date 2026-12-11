@@ -156,6 +156,8 @@ paths:
           description: Not found
         "422":
           description: "Unprocessible entity: Passed cv_id must be the plain filename only! No separators or absolute paths"
+        "429":
+          description: "Too many concurrent processes! Let a job finish before starting a new one"
   /jobs/{job_id}:
     get:
       summary: Returns the job status for the requested job_id
