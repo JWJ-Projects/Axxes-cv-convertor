@@ -54,6 +54,25 @@ paths:
         "403": # Unauthorized
           description: Unauthorized
   /input_cvs:
+    get:
+      summary: Return all input CVs.
+      parameters:
+          - in: header
+            name: API_PUBLISHER_TOKEN
+            schema:
+              type: string
+            required: true
+      description: "Access level: user"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+                example: ["john_smith_cv.pdf", "jane_doe_cv.pdf"]
     post:
       summary: Upload an input CV.
       requestBody:

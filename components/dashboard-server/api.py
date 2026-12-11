@@ -58,13 +58,20 @@ async def output_get_cvs(request: Request):
         all_metadata.append(metadata)
     return JSONResponse(all_metadata, status_code=200)
 
+@app.get("/input_cvs")
+def get_input_cvs(request: Request):
+    headers = request.headers
+    if not authorize_request("user", headers):
+        return Response("The required access token was invalid or missing!", status_code=403)
+    input_cvs = os.listdir(CV_INPUT_DIRECTORY)
+    return JSONResponse(input_cvs, 200)
 
 @app.post("/input_cvs")
 async def upload_cv(file: UploadFile, request: Request):
     headers = request.headers
     if not authorize_request("publisher", headers):
         return Response("The required access token was invalid or missing!", status_code=403)
-    filename = str(time.time()) + ".pdf"
+    filename = str(time.time_ns()) + ".pdf"
     try:
         content = await file.read()
         with open(CV_INPUT_DIRECTORY / filename, "wb") as opened_file:
