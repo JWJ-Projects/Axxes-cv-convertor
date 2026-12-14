@@ -5,7 +5,7 @@ from fastapi.responses import Response, FileResponse, JSONResponse
 from pathlib import Path
 import multiprocessing as mp
 import uuid
-import time, os, sqlite3, json, dotenv, hmac, PyPDF2
+import time, os, sqlite3, json, dotenv, hmac, PyPDF2, re
 from main_handler import run_pipeline
 from components.cv_output_generation.cv_database import initialise_database
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -94,6 +94,8 @@ def transform_cv(cv_id: str, request: Request, extract: bool = False):
     headers = request.headers
     if not authorize_request("publisher", headers):
         return Response("The required access token was invalid or missing!", status_code=403)
+    if validate_filename(cv_id) is not None:
+        return Response("Passed cv_id must be the plain filename only! No separators or absolute paths", status_code=422)
     number_of_existing_processes = 0
     for existing_process in jobs.values():
         if existing_process.is_alive():
@@ -225,3 +227,6 @@ def authorize_request(level: str, headers: dict) -> bool:
         return False
 
     return hmac.compare_digest(expected.encode(), provided.encode())
+
+def validate_filename(filename: str):
+    return re.search(r"\\|\/|\.|\:", filename)
