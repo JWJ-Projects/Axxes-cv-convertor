@@ -72,16 +72,17 @@ def get_input_cvs(request: Request):
 @app.post("/input_cvs")
 async def upload_cv(file: UploadFile, request: Request):
     headers = request.headers
+    if not authorize_request("publisher", headers):
+        return Response("The required access token was invalid or missing!", status_code=403)
     if file.size > MAX_UPLOAD_SIZE:
         return Response(f"The uploaded file exceeds the maximum of {MAX_UPLOAD_SIZE / 1000} kB", status_code=413)
     readpdf = PyPDF2.PdfReader(file.file)
     totalpages = len(readpdf.pages)
     if totalpages > MAX_UPLOAD_PAGE_NUM:
         return Response(f"The uploaded file exceeds the maximum of {MAX_UPLOAD_PAGE_NUM} pages", status_code=413)
-    if not authorize_request("publisher", headers):
-        return Response("The required access token was invalid or missing!", status_code=403)
     filename = str(time.time_ns()) + ".pdf"
     try:
+        await file.seek(0)
         content = await file.read()
         with open(CV_INPUT_DIRECTORY / filename, "wb") as opened_file:
                 opened_file.write(content)
@@ -96,6 +97,7 @@ def transform_cv(cv_id: str, request: Request, extract: bool = False):
         return Response("The required access token was invalid or missing!", status_code=403)
     if validate_filename(cv_id) is not None:
         return Response("Passed cv_id must be the plain filename only! No separators or absolute paths", status_code=422)
+    
     number_of_existing_processes = 0
     for existing_process in jobs.values():
         if existing_process.is_alive():
@@ -104,7 +106,7 @@ def transform_cv(cv_id: str, request: Request, extract: bool = False):
         return Response(f"{number_of_existing_processes} are already running! Wait for them to finish first", status_code=429)
     job_id = str(uuid.uuid4())
     input_path = CV_INPUT_DIRECTORY / cv_id
-    if input_path.parent != CV_INPUT_DIRECTORY:
+    if input_path.parent != CV_INPUT_DIRECTORY.resolve():
         return Response("Passed cv_id must be the plain filename only! No separators or absolute paths", status_code=422)
     if not os.path.exists(input_path):
         return Response(f"The request CV ({input_path}) doesn't exist!", status_code=404)
