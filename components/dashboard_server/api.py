@@ -4,6 +4,7 @@ from swagger_ui import api_doc
 from fastapi.responses import Response, FileResponse, JSONResponse
 from pathlib import Path
 import multiprocessing as mp
+from threading import Lock
 import uuid
 import time, os, sqlite3, json, dotenv, hmac, PyPDF2, re
 from PyPDF2.errors import PyPdfError
@@ -14,7 +15,7 @@ CV_INPUT_DIRECTORY = PROJECT_ROOT / "components" / "vlm_core_data_extraction" / 
 CV_OUTPUT_DIRECTORY = PROJECT_ROOT / "components" / "cv_output_generation" / "output"
 DB_PATH = CV_OUTPUT_DIRECTORY / "db.sqlite"
 MAX_UPLOAD_SIZE = 100 * 1000 # 100 kB
-MAX_RUNNING_PROCESSES = 0 # Measured BEFORE starting a new process
+MAX_RUNNING_PROCESSES = 1
 MAX_UPLOAD_PAGE_NUM = 3
 initialise_database()
 TOKEN_NAMES = {
@@ -25,6 +26,7 @@ TOKEN_NAMES = {
 VALID_OUTPUT_FORMATS = ("pdf", "json")
 app = FastAPI(openapi_url=None)
 ctx = mp.get_context("spawn")
+jobs_lock = Lock()
 jobs = {}
 dotenv.load_dotenv(PROJECT_ROOT / ".env")
 api_doc(
@@ -139,15 +141,27 @@ def transform_cv(cv_id: str, request: Request, extract: bool = False):
             "extract": extract
         }
     )
-    process.start()
+    with jobs_lock:
+       running = sum(p.is_alive() for p in jobs.values())
+
+       if running >= MAX_RUNNING_PROCESSES:
+           return Response(
+               "A pipeline is already running. Try again later.",
+               status_code=429,
+           )
+
+       process.start()
+       jobs[job_id] = process
     
     if not started_event.wait(timeout=10):
-        if process.is_alive():
-            process.terminate()
-        process.join()
+       if process.is_alive():
+           process.terminate()
+       process.join()
 
-        return Response("Pipeline failed to start", status_code=503)
-    jobs[job_id] = process
+       with jobs_lock:
+           jobs.pop(job_id, None)
+
+       return Response("Pipeline failed to start", status_code=503)
     return JSONResponse({
         "job_id": job_id,
         "status": "started",
