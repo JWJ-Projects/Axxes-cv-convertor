@@ -39,6 +39,17 @@ Set the following tokens in .env before using the api:
 - API_ADMINISTRATOR_TOKEN
 """
 
+class FileSizeError(Exception):
+    def __init__(self):
+        self.message = "File size is too large!"
+        self.status_code = 413
+        return
+class FilePageCountError(Exception):
+    def __init__(self):
+        self.message = "File has too many pages!"
+        self.status_code = 413
+        return
+
 @app.get("/output_cvs") # ONLY METADATA
 async def output_get_cvs(request: Request):
     headers = request.headers
@@ -74,18 +85,22 @@ async def upload_cv(file: UploadFile, request: Request):
     headers = request.headers
     if not authorize_request("publisher", headers):
         return Response("The required access token was invalid or missing!", status_code=403)
-    if file.size > MAX_UPLOAD_SIZE:
-        return Response(f"The uploaded file exceeds the maximum of {MAX_UPLOAD_SIZE / 1000} kB", status_code=413)
-    readpdf = PyPDF2.PdfReader(file.file)
-    totalpages = len(readpdf.pages)
-    if totalpages > MAX_UPLOAD_PAGE_NUM:
-        return Response(f"The uploaded file exceeds the maximum of {MAX_UPLOAD_PAGE_NUM} pages", status_code=413)
-    filename = str(time.time_ns()) + ".pdf"
     try:
+        if file.size > MAX_UPLOAD_SIZE:
+            raise FileSizeError
+        readpdf = PyPDF2.PdfReader(file.file)
+        totalpages = len(readpdf.pages)
+        if totalpages > MAX_UPLOAD_PAGE_NUM:
+            raise FilePageCountError
+        filename = str(time.time_ns()) + ".pdf"
         await file.seek(0)
         content = await file.read()
         with open(CV_INPUT_DIRECTORY / filename, "wb") as opened_file:
                 opened_file.write(content)
+    except FileSizeError:
+        return Response(f"The uploaded file exceeds the maximum of {MAX_UPLOAD_SIZE / 1000} kB", status_code=413)
+    except FilePageCountError:
+        return Response(f"The uploaded file exceeds the maximum of {MAX_UPLOAD_PAGE_NUM} pages", status_code=413)
     except Exception:
         return Response(f"{CV_INPUT_DIRECTORY / filename} upload has failed!", status_code=500)
     return Response(f"{CV_INPUT_DIRECTORY / filename} has been uploaded succesfully", status_code=201)
@@ -105,7 +120,7 @@ def transform_cv(cv_id: str, request: Request, extract: bool = False):
     if number_of_existing_processes > MAX_RUNNING_PROCESSES:
         return Response(f"{number_of_existing_processes} are already running! Wait for them to finish first", status_code=429)
     job_id = str(uuid.uuid4())
-    input_path = CV_INPUT_DIRECTORY / cv_id
+    input_path = (CV_INPUT_DIRECTORY / cv_id).resolve()
     if input_path.parent != CV_INPUT_DIRECTORY.resolve():
         return Response("Passed cv_id must be the plain filename only! No separators or absolute paths", status_code=422)
     if not os.path.exists(input_path):
