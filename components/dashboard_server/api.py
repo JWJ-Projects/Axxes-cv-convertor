@@ -231,4 +231,4 @@ def authorize_request(level: str, headers: dict) -> bool:
     return hmac.compare_digest(expected.encode(), provided.encode())
 
 def validate_filename(filename: str):
-    return re.search(r"\\|\/|\.|\:", filename)
+    return re.search(r"\\|\/|\.{2,}|\:", filename)
