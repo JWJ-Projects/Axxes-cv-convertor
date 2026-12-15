@@ -2,10 +2,10 @@
 info:
   title: API
   description: Main tool to operate the Axxes CV convertor
-  version: 0.1.0
+  version: 0.2.0
 
 servers:
-  - url: http://127.0.0.1:8000
+  - url: /
     description: Main fastapi endpoint
 
 paths:
@@ -54,6 +54,25 @@ paths:
         "403": # Unauthorized
           description: Unauthorized
   /input_cvs:
+    get:
+      summary: Return all input CVs.
+      parameters:
+          - in: header
+            name: API_USER_TOKEN
+            schema:
+              type: string
+            required: true
+      description: "Access level: user"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+                example: ["john_smith_cv.pdf", "jane_doe_cv.pdf"]
     post:
       summary: Upload an input CV.
       requestBody:
@@ -79,6 +98,10 @@ paths:
           description: The file has been uploaded succesfully!
         "403": # Unauthorized
           description: Unauthorized
+        "413":
+          description: "Content Too Large: The uploaded file exceeds the maximum"
+        "422":
+          description: "Unprocessible Content: The uploaded file could not be read"
     delete:
       summary: Delete all CVs in the input folder.
       parameters:
@@ -133,6 +156,10 @@ paths:
           description: Unauthorized
         "404": # Not found
           description: Not found
+        "422":
+          description: "Unprocessible entity: Passed cv_id must be the plain filename only! No separators or absolute paths"
+        "429":
+          description: "Too many concurrent processes! Let a job finish before starting a new one"
   /jobs/{job_id}:
     get:
       summary: Returns the job status for the requested job_id

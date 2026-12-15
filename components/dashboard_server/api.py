@@ -4,14 +4,19 @@ from swagger_ui import api_doc
 from fastapi.responses import Response, FileResponse, JSONResponse
 from pathlib import Path
 import multiprocessing as mp
+from threading import Lock
 import uuid
-import time, os, sqlite3, json, dotenv, hmac
+import time, os, sqlite3, json, dotenv, hmac, PyPDF2, re
+from PyPDF2.errors import PyPdfError
 from main_handler import run_pipeline
 from components.cv_output_generation.cv_database import initialise_database
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 CV_INPUT_DIRECTORY = PROJECT_ROOT / "components" / "vlm_core_data_extraction" / "assets" / "original_cvs"
 CV_OUTPUT_DIRECTORY = PROJECT_ROOT / "components" / "cv_output_generation" / "output"
 DB_PATH = CV_OUTPUT_DIRECTORY / "db.sqlite"
+MAX_UPLOAD_SIZE = 100 * 1000 # 100 kB
+MAX_RUNNING_PROCESSES = 1
+MAX_UPLOAD_PAGE_NUM = 3
 initialise_database()
 TOKEN_NAMES = {
     "user": "API_USER_TOKEN",
@@ -21,11 +26,12 @@ TOKEN_NAMES = {
 VALID_OUTPUT_FORMATS = ("pdf", "json")
 app = FastAPI(openapi_url=None)
 ctx = mp.get_context("spawn")
+jobs_lock = Lock()
 jobs = {}
 dotenv.load_dotenv(PROJECT_ROOT / ".env")
 api_doc(
     app, 
-    config_path=PROJECT_ROOT / "components" / "dashboard-server" / "open_api_spec.yaml", 
+    config_path=PROJECT_ROOT / "components" / "dashboard_server" / "open_api_spec.yaml", 
     url_prefix='/doc', 
     title='API doc'
     ) 
@@ -35,6 +41,17 @@ Set the following tokens in .env before using the api:
 - API_PUBLISHER_TOKEN
 - API_ADMINISTRATOR_TOKEN
 """
+
+class FileSizeError(Exception):
+    def __init__(self):
+        self.message = "File size is too large!"
+        self.status_code = 413
+        return
+class FilePageCountError(Exception):
+    def __init__(self):
+        self.message = "File has too many pages!"
+        self.status_code = 413
+        return
 
 @app.get("/output_cvs") # ONLY METADATA
 async def output_get_cvs(request: Request):
@@ -58,19 +75,39 @@ async def output_get_cvs(request: Request):
         all_metadata.append(metadata)
     return JSONResponse(all_metadata, status_code=200)
 
+@app.get("/input_cvs")
+def get_input_cvs(request: Request):
+    headers = request.headers
+    if not authorize_request("user", headers):
+        return Response("The required access token was invalid or missing!", status_code=403)
+    input_cvs = os.listdir(CV_INPUT_DIRECTORY)
+    return JSONResponse(input_cvs, 200)
 
 @app.post("/input_cvs")
 async def upload_cv(file: UploadFile, request: Request):
     headers = request.headers
     if not authorize_request("publisher", headers):
         return Response("The required access token was invalid or missing!", status_code=403)
-    filename = str(time.time()) + ".pdf"
     try:
+        if file.size > MAX_UPLOAD_SIZE:
+            raise FileSizeError
+        readpdf = PyPDF2.PdfReader(file.file)
+        totalpages = len(readpdf.pages)
+        if totalpages > MAX_UPLOAD_PAGE_NUM:
+            raise FilePageCountError
+        filename = str(time.time_ns()) + ".pdf"
+        await file.seek(0)
         content = await file.read()
         with open(CV_INPUT_DIRECTORY / filename, "wb") as opened_file:
-                opened_file.write(content)
+            opened_file.write(content)
+    except PyPdfError:
+        return Response(f"The uploaded file could not be read!", status_code=422)
+    except FileSizeError:
+        return Response(f"The uploaded file exceeds the maximum of {MAX_UPLOAD_SIZE / 1000} kB", status_code=413)
+    except FilePageCountError:
+        return Response(f"The uploaded file exceeds the maximum of {MAX_UPLOAD_PAGE_NUM} pages", status_code=413)
     except Exception:
-        return Response(f"{CV_INPUT_DIRECTORY / filename} upload has failed!", status_code=500)
+        return Response("Upload failed!", status_code=500)
     return Response(f"{CV_INPUT_DIRECTORY / filename} has been uploaded succesfully", status_code=201)
 
 @app.post("/input_cvs/{cv_id}")
@@ -78,10 +115,20 @@ def transform_cv(cv_id: str, request: Request, extract: bool = False):
     headers = request.headers
     if not authorize_request("publisher", headers):
         return Response("The required access token was invalid or missing!", status_code=403)
+    if validate_filename(cv_id) is not None:
+        return Response("Passed cv_id must be the plain filename only! No separators or absolute paths", status_code=422)
+    
+    number_of_existing_processes = 0
+    for existing_process in jobs.values():
+        if existing_process.is_alive():
+            number_of_existing_processes += 1
+    if number_of_existing_processes > MAX_RUNNING_PROCESSES:
+        return Response(f"{number_of_existing_processes} are already running! Wait for them to finish first", status_code=429)
     job_id = str(uuid.uuid4())
-    input_path = CV_INPUT_DIRECTORY / cv_id
-    print(input_path)
-    if not os.path.exists(input_path):
+    input_path = (CV_INPUT_DIRECTORY / cv_id).resolve()
+    if input_path.parent != CV_INPUT_DIRECTORY.resolve():
+        return Response("Passed cv_id must be the plain filename only! No separators or absolute paths", status_code=422)
+    if not input_path.is_file():
         return Response(f"The request CV ({input_path}) doesn't exist!", status_code=404)
     output_path = PROJECT_ROOT / "outputs" / job_id / Path(cv_id).with_suffix(".json")
     started_event = ctx.Event()
@@ -94,15 +141,27 @@ def transform_cv(cv_id: str, request: Request, extract: bool = False):
             "extract": extract
         }
     )
-    process.start()
+    with jobs_lock:
+       running = sum(p.is_alive() for p in jobs.values())
+
+       if running >= MAX_RUNNING_PROCESSES:
+           return Response(
+               "A pipeline is already running. Try again later.",
+               status_code=429,
+           )
+
+       process.start()
+       jobs[job_id] = process
     
     if not started_event.wait(timeout=10):
-        if process.is_alive():
-            process.terminate()
-        process.join()
+       if process.is_alive():
+           process.terminate()
+       process.join()
 
-        return Response("Pipeline failed to start", status_code=503)
-    jobs[job_id] = process
+       with jobs_lock:
+           jobs.pop(job_id, None)
+
+       return Response("Pipeline failed to start", status_code=503)
     return JSONResponse({
         "job_id": job_id,
         "status": "started",
@@ -202,3 +261,6 @@ def authorize_request(level: str, headers: dict) -> bool:
         return False
 
     return hmac.compare_digest(expected.encode(), provided.encode())
+
+def validate_filename(filename: str):
+    return re.search(r"\\|\/|\.{2,}|\:", filename)

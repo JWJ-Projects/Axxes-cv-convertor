@@ -27,6 +27,7 @@ fastapi = {extras = ["standard"], version = "*"}
 uvicorn = "*"
 scipy = "*"
 swagger-ui-py = "*"
+pypdf2 = "*"
 
 [dev-packages]
 pytest = "*"
