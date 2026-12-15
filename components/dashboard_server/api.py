@@ -126,7 +126,7 @@ def transform_cv(cv_id: str, request: Request, extract: bool = False):
     input_path = (CV_INPUT_DIRECTORY / cv_id).resolve()
     if input_path.parent != CV_INPUT_DIRECTORY.resolve():
         return Response("Passed cv_id must be the plain filename only! No separators or absolute paths", status_code=422)
-    if not os.path.exists(input_path):
+    if not input_path.is_file():
         return Response(f"The request CV ({input_path}) doesn't exist!", status_code=404)
     output_path = PROJECT_ROOT / "outputs" / job_id / Path(cv_id).with_suffix(".json")
     started_event = ctx.Event()
