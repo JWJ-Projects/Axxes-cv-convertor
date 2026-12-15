@@ -6,6 +6,7 @@ from pathlib import Path
 import multiprocessing as mp
 import uuid
 import time, os, sqlite3, json, dotenv, hmac, PyPDF2, re
+from PyPDF2.errors import PyPdfError
 from main_handler import run_pipeline
 from components.cv_output_generation.cv_database import initialise_database
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -96,7 +97,9 @@ async def upload_cv(file: UploadFile, request: Request):
         await file.seek(0)
         content = await file.read()
         with open(CV_INPUT_DIRECTORY / filename, "wb") as opened_file:
-                opened_file.write(content)
+            opened_file.write(content)
+    except PyPdfError:
+        return Response(f"The uploaded file could not be read!", stauts_code=422)
     except FileSizeError:
         return Response(f"The uploaded file exceeds the maximum of {MAX_UPLOAD_SIZE / 1000} kB", status_code=413)
     except FilePageCountError:

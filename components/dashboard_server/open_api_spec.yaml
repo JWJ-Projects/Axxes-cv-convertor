@@ -100,6 +100,8 @@ paths:
           description: Unauthorized
         "413":
           description: "Content Too Large: The uploaded file exceeds the maximum"
+        "422":
+          description: "Unprocessible Content: The uploaded file could not be read"
     delete:
       summary: Delete all CVs in the input folder.
       parameters:
