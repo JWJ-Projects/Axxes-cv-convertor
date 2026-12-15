@@ -29,7 +29,7 @@ jobs = {}
 dotenv.load_dotenv(PROJECT_ROOT / ".env")
 api_doc(
     app, 
-    config_path=PROJECT_ROOT / "components" / "dashboard-server" / "open_api_spec.yaml", 
+    config_path=PROJECT_ROOT / "components" / "dashboard_server" / "open_api_spec.yaml", 
     url_prefix='/doc', 
     title='API doc'
     ) 
@@ -99,13 +99,13 @@ async def upload_cv(file: UploadFile, request: Request):
         with open(CV_INPUT_DIRECTORY / filename, "wb") as opened_file:
             opened_file.write(content)
     except PyPdfError:
-        return Response(f"The uploaded file could not be read!", stauts_code=422)
+        return Response(f"The uploaded file could not be read!", status_code=422)
     except FileSizeError:
         return Response(f"The uploaded file exceeds the maximum of {MAX_UPLOAD_SIZE / 1000} kB", status_code=413)
     except FilePageCountError:
         return Response(f"The uploaded file exceeds the maximum of {MAX_UPLOAD_PAGE_NUM} pages", status_code=413)
     except Exception:
-        return Response(f"{CV_INPUT_DIRECTORY / filename} upload has failed!", status_code=500)
+        return Response("Upload failed!", status_code=500)
     return Response(f"{CV_INPUT_DIRECTORY / filename} has been uploaded succesfully", status_code=201)
 
 @app.post("/input_cvs/{cv_id}")
